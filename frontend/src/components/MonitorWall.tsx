@@ -10,6 +10,7 @@ interface CandidateTileData {
   attempt_id: number;
   employee_code: string;
   full_name: string;
+  department?: string;
   status: string;
   started_at: string;
   deadline_at: string;
@@ -45,6 +46,7 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({ user, onLogout }) => {
   const [candidates, setCandidates] = useState<CandidateTileData[]>([]);
   const [liveEvents, setLiveEvents] = useState<ViolationEvent[]>([]);
   const [filter, setFilter] = useState<"all" | "flagged" | "offline">("all");
+  const [deptFilter, setDeptFilter] = useState<string>("ALL");
   const [sortByWarnings, setSortByWarnings] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
 
@@ -333,6 +335,14 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({ user, onLogout }) => {
       if (filter === "offline") return !c.is_online;
       return true;
     })
+    .filter((c) => {
+      if (deptFilter === "ALL") return true;
+      const cDept = (c.department || "").toUpperCase();
+      if (deptFilter === "ASSESSMENT") {
+        return cDept.includes("ASSESSMENT") || cDept.includes("ASHTAPRADHAN");
+      }
+      return cDept.includes(deptFilter);
+    })
     .sort((a, b) => {
       if (sortByWarnings) return b.warning_count - a.warning_count;
       return a.employee_code.localeCompare(b.employee_code);
@@ -396,23 +406,24 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({ user, onLogout }) => {
         <main className="flex-1 p-6 overflow-y-auto space-y-6">
           {/* Filter Bar */}
           <div className="flex flex-wrap items-center justify-between gap-4 pb-2">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider mr-2">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider mr-1">
                 Candidates ({filteredCandidates.length})
               </span>
 
+              {/* Status Filter */}
               <div className="flex items-center bg-slate-900 rounded-lg p-1 border border-slate-800 text-xs">
                 <button
                   onClick={() => setFilter("all")}
-                  className={`px-3 py-1 rounded-md font-medium transition-colors ${
+                  className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
                     filter === "all" ? "bg-slate-800 text-white" : "text-slate-400 hover:text-slate-200"
                   }`}
                 >
-                  All
+                  All Status
                 </button>
                 <button
                   onClick={() => setFilter("flagged")}
-                  className={`px-3 py-1 rounded-md font-medium transition-colors ${
+                  className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
                     filter === "flagged" ? "bg-amber-950/70 text-amber-300 border border-amber-600/40" : "text-slate-400 hover:text-slate-200"
                   }`}
                 >
@@ -420,12 +431,30 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({ user, onLogout }) => {
                 </button>
                 <button
                   onClick={() => setFilter("offline")}
-                  className={`px-3 py-1 rounded-md font-medium transition-colors ${
+                  className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
                     filter === "offline" ? "bg-rose-950/70 text-rose-300 border border-rose-600/40" : "text-slate-400 hover:text-slate-200"
                   }`}
                 >
                   Offline
                 </button>
+              </div>
+
+              {/* Department Track Filter */}
+              <div className="flex items-center bg-slate-900 rounded-lg p-1 border border-slate-800 text-xs">
+                <span className="text-[10px] uppercase font-bold text-slate-500 px-2">Track:</span>
+                {["ALL", "HR", "CLAIM", "TENDER", "ASSESSMENT", "ADMIN"].map((dept) => (
+                  <button
+                    key={dept}
+                    onClick={() => setDeptFilter(dept)}
+                    className={`px-2.5 py-1 rounded-md font-medium transition-colors uppercase ${
+                      deptFilter === dept
+                        ? "bg-brand-600 text-white font-semibold shadow-xs"
+                        : "text-slate-400 hover:text-slate-200"
+                    }`}
+                  >
+                    {dept === "ASSESSMENT" ? "Ashtapradhan" : dept}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -473,9 +502,16 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({ user, onLogout }) => {
                     {/* Tile Top Info */}
                     <div className="p-3 bg-slate-900/95 border-b border-slate-800 flex items-center justify-between text-xs">
                       <div>
-                        <p className="font-bold text-white leading-tight truncate max-w-[140px]">
-                          {c.full_name}
-                        </p>
+                        <div className="flex items-center gap-1.5">
+                          <p className="font-bold text-white leading-tight truncate max-w-[130px]">
+                            {c.full_name}
+                          </p>
+                          {c.department && (
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-brand-900/70 text-brand-300 border border-brand-700/60">
+                              {c.department}
+                            </span>
+                          )}
+                        </div>
                         <p className="text-[11px] font-mono text-slate-400">{c.employee_code}</p>
                       </div>
 

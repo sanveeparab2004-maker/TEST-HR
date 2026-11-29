@@ -90,7 +90,7 @@ def get_admin_dashboard(
         assessment = db.query(Assessment).order_by(Assessment.id.desc()).first()
 
     total_roster = db.query(Roster).filter_by(role="CANDIDATE", is_active=True).count()
-    attempts = db.query(Attempt).filter_by(assessment_id=assessment.id).all() if assessment else []
+    attempts = db.query(Attempt).all()
 
     submitted = [a for a in attempts if a.status in ("SUBMITTED", "AUTO_SUBMITTED")]
     in_progress = [a for a in attempts if a.status == "IN_PROGRESS"]

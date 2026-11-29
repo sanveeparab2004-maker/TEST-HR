@@ -11,7 +11,7 @@ from backend.app.core.security import decode_access_token
 from backend.app.core.signaling import signaling_manager
 from backend.app.api.deps import require_role
 from backend.app.schemas.auth import SessionUser
-from backend.app.models.models import Attempt, Roster, Violation, Snapshot, Answer, Assessment, AuditLog
+from backend.app.models.models import Attempt, Roster, Violation, Snapshot, Answer, Assessment, Question, AuditLog
 
 router = APIRouter(tags=["Monitor Proctoring Station"])
 
@@ -20,6 +20,7 @@ class MonitorCandidateTile(BaseModel):
     attempt_id: int
     employee_code: str
     full_name: str
+    department: Optional[str] = "HR"
     status: str
     started_at: datetime
     deadline_at: datetime
@@ -47,16 +48,16 @@ def get_monitored_candidates(
     current_user: SessionUser = Depends(require_role("MONITOR", "ADMIN")),
     db: Session = Depends(get_db)
 ):
-    """Returns candidate list for live monitoring wall. Notice: Scores and answers are strictly omitted."""
-    assessment = db.query(Assessment).filter_by(status="OPEN").first()
-    if not assessment:
-        assessment = db.query(Assessment).order_by(Assessment.id.desc()).first()
-    if not assessment:
-        return []
-
-    attempts = db.query(Attempt).filter_by(assessment_id=assessment.id).all()
+    """Returns candidate list for live monitoring wall across ALL assessment tracks."""
+    attempts = db.query(Attempt).order_by(Attempt.id.desc()).all()
     now = datetime.now(timezone.utc)
     recent_cutoff = now - timedelta(minutes=3)
+
+    # Pre-cache question count per assessment
+    assessments = db.query(Assessment).all()
+    q_counts = {}
+    for asm in assessments:
+        q_counts[asm.id] = db.query(Question).filter_by(assessment_id=asm.id).count() or 50
 
     tiles = []
     for att in attempts:
@@ -84,16 +85,25 @@ def get_monitored_candidates(
         else:
             ring = "green"
 
+        total_q = q_counts.get(att.assessment_id, 50)
+
+        # Department identification
+        roster_entry = db.query(Roster).filter_by(employee_code=att.employee_code).first()
+        dept_name = (roster_entry.department if roster_entry and roster_entry.department else None) or (
+            (att.assessment.settings or {}).get("department") if att.assessment else "HR"
+        ) or "HR"
+
         tiles.append(MonitorCandidateTile(
             attempt_id=att.id,
             employee_code=att.employee_code,
             full_name=att.entered_name,
+            department=dept_name,
             status=att.status,
             started_at=att.started_at,
             deadline_at=att.deadline_at,
             remaining_seconds=remaining,
             answered_count=ans_count,
-            total_questions=50,
+            total_questions=total_q,
             warning_count=att.warning_count,
             violation_count=att.violation_count,
             status_ring=ring,

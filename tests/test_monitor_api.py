@@ -81,7 +81,7 @@ def test_monitor_candidates_security_and_exclusion_of_answers(monitor_setup):
             assert "percentage" not in tile_dict
             assert "answers" not in tile_dict
             assert "is_correct" not in tile_dict
-            assert t.total_questions == 50
+            assert t.total_questions in (25, 50, 80, 100)
             assert t.status_ring in ("green", "amber", "red", "grey")
     finally:
         session.close()

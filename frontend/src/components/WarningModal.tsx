@@ -136,9 +136,18 @@ export const WarningModal: React.FC<WarningModalProps> = ({
 
           <div className="text-xs text-slate-700 leading-relaxed space-y-3">
             {restartMode ? (
-              <p className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-900 font-medium">
-                तुम्ही कमाल 5 इशाऱ्यांची मर्यादा ओलांडली आहे. तुमची परीक्षा पुन्हा सुरू करण्यात आली आहे: टायमर 60:00 वर रीसेट झाला आहे आणि प्रश्न नव्याने क्रमवारी लावून दिले आहेत. तुमचे आधीचे उत्तर सुरक्षितपणे जतन केलेले आहेत.
-              </p>
+              <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-rose-950 space-y-2">
+                <p className="font-bold text-xs text-rose-900 flex items-center gap-1.5">
+                  <RotateCcw className="w-4 h-4 text-rose-700" />
+                  <span>कमाल मर्यादा ओलांडली: परीक्षा प्रश्न क्रमांक १ पासून फेरप्रारंभ</span>
+                </p>
+                <p className="text-[11px] leading-relaxed">
+                  तुम्ही कमाल 5 इशाऱ्यांची मर्यादा ओलांडली आहे. तुमची परीक्षा <strong>प्रश्न क्रमांक 1 पासून पुन्हा सुरू करण्यात येत आहे</strong>. टायमर 60:00 मिनिटांवर पूर्ववत रीसेट झाला आहे. तुमचे आधी सोडवलेले उत्तर सुरक्षितपणे जतन केलेले आहेत.
+                </p>
+                <p className="text-[10px] text-rose-800/80 pt-1 border-t border-rose-200/60 leading-normal">
+                  (You have exceeded 5 warnings. The test is restarting from Question 1 with a fresh 60:00 timer. Your previously answered questions remain safely preserved.)
+                </p>
+              </div>
             ) : (
               <div className="space-y-2">
                 {["TAB_SWITCH", "WINDOW_BLUR"].includes(kind.toUpperCase()) ? (
@@ -210,7 +219,7 @@ export const WarningModal: React.FC<WarningModalProps> = ({
             {restartMode ? (
               <>
                 <RotateCcw className="w-4 h-4 stroke-[2.5]" />
-                <span>परीक्षा पुन्हा सुरू करा / Resume Exam</span>
+                <span>समजले, प्रश्न १ पासून सुरू करा / Start From Question 1</span>
               </>
             ) : (
               <>

@@ -519,7 +519,7 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
               proctorEngineRef.current.resetViolationCooldown();
             }
             if (wasRestart) {
-              window.location.reload();
+              setCurrentIndex(0);
             }
           }}
         />
