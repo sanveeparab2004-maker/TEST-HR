@@ -284,6 +284,16 @@ def login(
             if req.device_info:
                 attempt.device_info = req.device_info
             db.commit()
+
+        # Check if question bank has changed/upgraded for this assessment
+        current_qs = db.query(Question).filter_by(assessment_id=assessment.id).all()
+        if len(attempt.question_order or []) != len(current_qs):
+            options_by_q = {q.id: db.query(Option).filter_by(question_id=q.id).order_by(Option.label).all() for q in current_qs}
+            ordered_q_ids, option_order = generate_attempt_shuffle(current_qs, options_by_q)
+            attempt.question_order = ordered_q_ids
+            attempt.option_order = option_order
+            attempt.deadline_at = now + timedelta(minutes=assessment.duration_minutes)
+            db.commit()
     else:
         # First-time login: create attempt and issue device token
         raw_device_token = generate_device_token()

@@ -22,6 +22,7 @@ fi
 echo "=== Running Database Migrations & Seeds on Startup ==="
 $PYTHON_CMD -m alembic upgrade head || true
 $PYTHON_CMD -m scripts.load_real_roster || true
+$PYTHON_CMD -m scripts.import_claim_50_questions || true
 $PYTHON_CMD -m scripts.import_ashtapradhan_questions || true
 $PYTHON_CMD -m scripts.seed_ashtapradhan_roster || true
 $PYTHON_CMD scripts/seed_admins.py || true

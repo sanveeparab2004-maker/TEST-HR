@@ -373,15 +373,25 @@ def get_exam(
     sections = db.query(Section).filter_by(assessment_id=assessment.id).order_by(Section.sort_order).all()
     sec_map = {s.id: s.name for s in sections}
 
-    # Use candidate's unique cryptographically shuffled order
-    ordered_q_ids = attempt.question_order or []
-    option_order_map = attempt.option_order or {}
-
     raw_questions = db.query(Question).filter_by(assessment_id=assessment.id).all()
     q_dict = {q.id: q for q in raw_questions}
 
     raw_options = db.query(Option).filter(Option.question_id.in_([q.id for q in raw_questions])).all()
     opts_dict = {o.id: o for o in raw_options}
+
+    # Use candidate's unique cryptographically shuffled order
+    ordered_q_ids = attempt.question_order or []
+    option_order_map = attempt.option_order or {}
+
+    # Auto-heal: If attempt's question order does not match current assessment questions, regenerate cleanly
+    valid_q_ids = set(q_dict.keys())
+    if not ordered_q_ids or set(ordered_q_ids) != valid_q_ids:
+        options_by_q = {q.id: [o for o in raw_options if o.question_id == q.id] for q in raw_questions}
+        ordered_q_ids, option_order_map = generate_attempt_shuffle(raw_questions, options_by_q)
+        attempt.question_order = ordered_q_ids
+        attempt.option_order = option_order_map
+        attempt.deadline_at = datetime.now(timezone.utc) + timedelta(minutes=assessment.duration_minutes)
+        db.commit()
 
     sec_counts: Dict[int, int] = {s.id: 0 for s in sections}
     for q in raw_questions:
@@ -390,7 +400,6 @@ def get_exam(
     shuffled_questions = []
     labels = ["A", "B", "C", "D", "E", "F"]
 
-    # If ordered_q_ids is empty for legacy attempts, fallback to source_number
     display_q_ids = ordered_q_ids if ordered_q_ids else [q.id for q in sorted(raw_questions, key=lambda x: x.source_number)]
 
     for disp_idx, q_id in enumerate(display_q_ids, start=1):
