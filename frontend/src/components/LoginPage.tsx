@@ -250,7 +250,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
 
       {/* Right Login Form */}
       <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-12 overflow-y-auto">
-        <div className="w-full max-w-md space-y-6 py-6">
+        <div className="w-full max-w-lg space-y-6 py-6">
           <div>
             <div className="w-12 h-12 rounded-xl bg-brand-600 flex items-center justify-center text-white mb-4 shadow-md shadow-brand-500/20 lg:hidden">
               <Shield className="w-6 h-6" />
@@ -280,27 +280,38 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                       setSelectedDept(key);
                       setError(null);
                     }}
-                    className={`p-2.5 rounded-xl border text-left transition-all relative flex flex-col justify-between ${
+                    className={`p-2 sm:px-2.5 sm:py-2.5 rounded-xl border text-left transition-all relative flex flex-col justify-between min-w-0 overflow-hidden min-h-[72px] cursor-pointer ${
                       isSelected
                         ? "border-brand-600 bg-brand-50/70 shadow-sm ring-2 ring-brand-500/20"
                         : "border-slate-200 bg-white hover:bg-slate-50 text-slate-600"
                     }`}
                   >
                     <div className="flex items-center justify-between w-full mb-1">
-                      <Icon className={`w-4 h-4 ${isSelected ? "text-brand-600" : "text-slate-400"}`} />
+                      <Icon className={`w-4 h-4 shrink-0 ${isSelected ? "text-brand-600" : "text-slate-400"}`} />
                       {dept.status === "ACTIVE" ? (
-                        <span className="w-2 h-2 rounded-full bg-emerald-500" title="Active"></span>
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Active"></span>
                       ) : (
-                        <span className="text-[9px] font-semibold text-slate-400">Soon</span>
+                        <span className="text-[9px] font-semibold text-slate-400 shrink-0">Soon</span>
                       )}
                     </div>
-                    <div>
-                      <span className={`block text-xs font-bold leading-tight ${isSelected ? "text-brand-900" : "text-slate-800"}`}>
+                    <div className="w-full min-w-0">
+                      <span
+                        className={`block font-bold leading-tight truncate ${
+                          key === "ASSESSMENT"
+                            ? "text-[10px] sm:text-[11px] tracking-tight"
+                            : "text-xs"
+                        } ${isSelected ? "text-brand-900" : "text-slate-800"}`}
+                        title={key === "ASSESSMENT" ? "ASSESSMENT (अष्टप्रधान)" : dept.shortName}
+                      >
                         {dept.shortName}
                       </span>
-                      {key === "ASSESSMENT" && (
-                        <span className="block text-[9px] text-brand-600 font-semibold leading-none mt-0.5">
+                      {key === "ASSESSMENT" ? (
+                        <span className="block text-[9px] text-brand-600 font-bold leading-none mt-0.5 truncate" title="अष्टप्रधान">
                           अष्टप्रधान
+                        </span>
+                      ) : (
+                        <span className="block text-[9px] text-slate-400 font-medium leading-none mt-0.5 truncate">
+                          Track
                         </span>
                       )}
                     </div>
