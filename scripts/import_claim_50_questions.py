@@ -198,7 +198,12 @@ def import_claim_assessment():
             db.commit()
             print(f"  ✓ Updated Assessment ID {claim_asm.id} to 90 mins duration and 70 marks")
 
-        # 3. Clean existing questions and stale attempts for this assessment
+        existing_q_count = db.query(Question).filter_by(assessment_id=claim_asm.id).count()
+        if existing_q_count == 64:
+            print("  ✓ Claim 64 questions already in place.")
+            return
+
+        # 3. Clean existing questions for this assessment
         existing_qs = db.query(Question).filter_by(assessment_id=claim_asm.id).all()
         q_ids = [q.id for q in existing_qs]
         if q_ids:
@@ -207,17 +212,6 @@ def import_claim_assessment():
             db.query(Question).filter_by(assessment_id=claim_asm.id).delete(synchronize_session=False)
             db.commit()
             print(f"  - Cleared previous questions")
-
-        # Clean old attempts for this assessment so all candidates get fresh 64 questions with 90 mins
-        old_attempts = db.query(Attempt).filter_by(assessment_id=claim_asm.id).all()
-        for att in old_attempts:
-            db.query(Answer).filter_by(attempt_id=att.id).delete(synchronize_session=False)
-            db.query(Violation).filter_by(attempt_id=att.id).delete(synchronize_session=False)
-            db.query(Snapshot).filter_by(attempt_id=att.id).delete(synchronize_session=False)
-            db.query(Event).filter_by(attempt_id=att.id).delete(synchronize_session=False)
-            db.query(Restart).filter_by(attempt_id=att.id).delete(synchronize_session=False)
-            db.delete(att)
-        db.commit()
 
         db.query(Section).filter_by(assessment_id=claim_asm.id).delete(synchronize_session=False)
         db.commit()

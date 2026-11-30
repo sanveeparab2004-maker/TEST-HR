@@ -589,9 +589,20 @@ def submit_exam(
         db.commit()
 
     if attempt.status != "IN_PROGRESS":
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Assessment is already {attempt.status}."
+        is_pass = (attempt.score is not None and attempt.score >= 35)
+        return SubmitResponse(
+            status="success",
+            submitted_at=attempt.submitted_at or now,
+            message="Assessment already submitted successfully.",
+            show_score=True,
+            score=attempt.score,
+            percentage=float(attempt.percentage) if attempt.percentage is not None else None,
+            band=attempt.band,
+            result="PASS" if is_pass else "FAIL",
+            correct_count=None,
+            wrong_count=None,
+            unanswered_count=None,
+            time_taken_formatted=None
         )
 
     attempt.status = "SUBMITTED"
