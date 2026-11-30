@@ -40,9 +40,10 @@ interface ViolationEvent {
 interface MonitorWallProps {
   user: UserSession;
   onLogout: () => void;
+  isEmbedded?: boolean;
 }
 
-export const MonitorWall: React.FC<MonitorWallProps> = ({ user, onLogout }) => {
+export const MonitorWall: React.FC<MonitorWallProps> = ({ user, onLogout, isEmbedded = false }) => {
   const [candidates, setCandidates] = useState<CandidateTileData[]>([]);
   const [liveEvents, setLiveEvents] = useState<ViolationEvent[]>([]);
   const [filter, setFilter] = useState<"all" | "flagged" | "offline">("all");
@@ -349,56 +350,89 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({ user, onLogout }) => {
     });
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
-      {/* Top Bar */}
-      <header className="h-16 border-b border-slate-800 bg-slate-900/90 px-6 flex items-center justify-between sticky top-0 z-30 backdrop-blur-md">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-rose-600 flex items-center justify-center text-white shadow-md shadow-rose-600/20">
-            <Video className="w-5 h-5" />
+    <div className={`bg-slate-950 text-slate-100 flex flex-col ${isEmbedded ? "min-h-[calc(100vh-130px)]" : "min-h-screen"}`}>
+      {/* Top Bar (Standalone or Embedded in Unified Dashboard) */}
+      {!isEmbedded ? (
+        <header className="h-16 border-b border-slate-800 bg-slate-900/90 px-6 flex items-center justify-between sticky top-0 z-30 backdrop-blur-md">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-rose-600 flex items-center justify-center text-white shadow-md shadow-rose-600/20">
+              <Video className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-sm font-bold text-white tracking-tight flex items-center gap-2">
+                <span>Proctoring Command Wall</span>
+                <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-mono border border-rose-500/30">
+                  LIVE
+                </span>
+              </h1>
+              <p className="text-xs text-slate-400">
+                Proctor: <span className="text-slate-200 font-medium">{user.fullName}</span> ({user.employeeCode})
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-sm font-bold text-white tracking-tight flex items-center gap-2">
-              <span>Proctoring Command Wall</span>
-              <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-mono border border-rose-500/30">
-                LIVE
-              </span>
-            </h1>
-            <p className="text-xs text-slate-400">
-              Proctor: <span className="text-slate-200 font-medium">{user.fullName}</span> ({user.employeeCode})
-            </p>
+
+          {/* Controls & Actions */}
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setBroadcastOpen(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition-colors"
+            >
+              <MessageSquare className="w-3.5 h-3.5 text-brand-400" />
+              <span>Broadcast Message</span>
+            </button>
+
+            <button
+              onClick={() => setSoundEnabled(!soundEnabled)}
+              className={`p-2 rounded-lg border text-xs transition-colors ${
+                soundEnabled
+                  ? "bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700"
+                  : "bg-slate-900 border-slate-800 text-slate-500"
+              }`}
+              title={soundEnabled ? "Mute Alert Audio" : "Unmute Alert Audio"}
+            >
+              {soundEnabled ? <Bell className="w-4 h-4 text-amber-400" /> : <BellOff className="w-4 h-4" />}
+            </button>
+
+            <button
+              onClick={onLogout}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-950/60 hover:text-rose-300 text-xs text-slate-300 border border-slate-700 transition-colors"
+            >
+              Sign Out
+            </button>
+          </div>
+        </header>
+      ) : (
+        <div className="bg-slate-900/90 border-b border-slate-800 px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
+            <span className="font-bold text-white tracking-wide">Live Video & Proctoring Wall</span>
+            <span className="text-slate-500">•</span>
+            <span className="text-slate-300">
+              Supervising all departments simultaneously (HR, Claim, Tender, Assessment, Admin)
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setBroadcastOpen(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition-colors cursor-pointer"
+            >
+              <MessageSquare className="w-3.5 h-3.5 text-brand-400" />
+              <span>Broadcast Message</span>
+            </button>
+            <button
+              onClick={() => setSoundEnabled(!soundEnabled)}
+              className={`p-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${
+                soundEnabled
+                  ? "bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700"
+                  : "bg-slate-900 border-slate-800 text-slate-500"
+              }`}
+              title={soundEnabled ? "Mute Alert Audio" : "Unmute Alert Audio"}
+            >
+              {soundEnabled ? <Bell className="w-4 h-4 text-amber-400" /> : <BellOff className="w-4 h-4" />}
+            </button>
           </div>
         </div>
-
-        {/* Controls & Actions */}
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setBroadcastOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition-colors"
-          >
-            <MessageSquare className="w-3.5 h-3.5 text-brand-400" />
-            <span>Broadcast Message</span>
-          </button>
-
-          <button
-            onClick={() => setSoundEnabled(!soundEnabled)}
-            className={`p-2 rounded-lg border text-xs transition-colors ${
-              soundEnabled
-                ? "bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700"
-                : "bg-slate-900 border-slate-800 text-slate-500"
-            }`}
-            title={soundEnabled ? "Mute Alert Audio" : "Unmute Alert Audio"}
-          >
-            {soundEnabled ? <Bell className="w-4 h-4 text-amber-400" /> : <BellOff className="w-4 h-4" />}
-          </button>
-
-          <button
-            onClick={onLogout}
-            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-950/60 hover:text-rose-300 text-xs text-slate-300 border border-slate-700 transition-colors"
-          >
-            Sign Out
-          </button>
-        </div>
-      </header>
+      )}
 
       {/* Main Grid + Live Activity Feed Split */}
       <div className="flex-1 flex overflow-hidden">

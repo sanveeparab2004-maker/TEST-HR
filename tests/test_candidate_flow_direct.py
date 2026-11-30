@@ -59,7 +59,7 @@ def setup_db():
             employee_code="HR_MONITOR_01",
             full_name="Chief Exam Proctor",
             role="MONITOR",
-            pin_hash=get_pin_hash("654321")
+            pin_hash=get_pin_hash("123456")
         ))
 
     admin = session.query(Roster).filter_by(employee_code="HR_ADMIN_01").first()
@@ -68,7 +68,7 @@ def setup_db():
             employee_code="HR_ADMIN_01",
             full_name="HR Operations Lead",
             role="ADMIN",
-            pin_hash=get_pin_hash("987123")
+            pin_hash=get_pin_hash("123456")
         ))
 
     cand = session.query(Roster).filter_by(employee_code="EMP001").first()

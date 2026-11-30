@@ -82,7 +82,7 @@ def load_real_roster_from_excel(excel_path: str = "data/hr_list.xlsx"):
             full_name="Chief Exam Proctor",
             department="Staff Proctoring Desk",
             role="MONITOR",
-            pin_hash=get_pin_hash("654321"),
+            pin_hash=get_pin_hash("123456"),
             is_active=True
         )
         session.add(staff_monitor)
@@ -92,7 +92,7 @@ def load_real_roster_from_excel(excel_path: str = "data/hr_list.xlsx"):
             full_name="Principal HR Administrator",
             department="Staff HR Administration",
             role="ADMIN",
-            pin_hash=get_pin_hash("987123"),
+            pin_hash=get_pin_hash("123456"),
             is_active=True
         )
         session.add(staff_admin)

@@ -23,9 +23,7 @@ echo "=== [4/4] Ensuring Essential Question Bank, Official Roster & Admin Seed =
 if [ -f "data/HR_Team_Professional_Assessment.docx" ]; then
     python scripts/import_questions.py data/HR_Team_Professional_Assessment.docx || echo "Questions already loaded."
 fi
-if [ -f "data/Claim_Department_Question_Paper.docx" ]; then
-    python scripts/import_claim_questions.py data/Claim_Department_Question_Paper.docx || echo "Claim questions loaded."
-fi
+python -m scripts.import_claim_80_questions || echo "Claim 80 questions loaded."
 if [ -f "data/ashtapradhan_questions.csv" ]; then
     python -m scripts.import_ashtapradhan_questions data/ashtapradhan_questions.csv || echo "Ashtapradhan questions loaded."
 fi

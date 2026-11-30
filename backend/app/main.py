@@ -106,7 +106,10 @@ def health_check():
     )
 
 
-# Static files mount (Serves built React frontend if dist exists)
+# Static files mount (Serves built React frontend)
 frontend_dist = os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "dist")
+static_dir = os.path.join(os.path.dirname(__file__), "static")
 if os.path.exists(frontend_dist):
     app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")
+elif os.path.exists(static_dir):
+    app.mount("/", StaticFiles(directory=static_dir, html=True), name="frontend")

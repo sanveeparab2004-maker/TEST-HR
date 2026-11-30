@@ -2,9 +2,11 @@ import React, { useState, useEffect } from "react";
 import {
   Users, BarChart3, BookOpen, Settings, Download, Search,
   CheckCircle2, XCircle, AlertTriangle, FileSpreadsheet, FileText,
-  Sparkles, RefreshCw, KeyRound, Trash2, ArrowUpDown, ChevronRight, X, ExternalLink, RotateCcw, Upload
+  Sparkles, RefreshCw, KeyRound, Trash2, ArrowUpDown, ChevronRight, X, ExternalLink, RotateCcw, Upload,
+  Video, Shield
 } from "lucide-react";
 import { UserSession } from "../types";
+import { MonitorWall } from "./MonitorWall";
 
 interface ResultRow {
   attempt_id: number | null;
@@ -46,7 +48,7 @@ interface AdminConsoleProps {
 }
 
 export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) => {
-  const [activeTab, setActiveTab] = useState<"results" | "questions" | "controls">("results");
+  const [activeTab, setActiveTab] = useState<"monitor" | "results" | "questions" | "controls">("monitor");
   const [stats, setStats] = useState<AdminDashboardStats | null>(null);
   const [results, setResults] = useState<ResultRow[]>([]);
   const [questionBank, setQuestionBank] = useState<any[]>([]);
@@ -307,18 +309,18 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
       {/* Top Admin Header */}
       <header className="h-16 border-b border-slate-200 bg-white sticky top-0 z-30 px-6 sm:px-8 flex items-center justify-between shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-slate-900 flex items-center justify-center text-white">
-            <BarChart3 className="w-5 h-5 text-indigo-400" />
+          <div className="w-10 h-10 rounded-xl bg-slate-900 flex items-center justify-center text-white shadow-xs">
+            <Shield className="w-5 h-5 text-indigo-400" />
           </div>
           <div>
             <h1 className="text-sm font-bold text-slate-900 tracking-tight flex items-center gap-2">
-              <span>Admin & Results Dashboard</span>
-              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-mono border border-slate-200">
-                ADMIN
+              <span>CS Creative Solutions • Unified Supervision & Administration Console</span>
+              <span className="px-2 py-0.5 rounded-full bg-slate-900 text-white text-[10px] font-mono font-bold">
+                MASTER ACCESS
               </span>
             </h1>
             <p className="text-xs text-slate-500">
-              Operations Lead: <span className="text-slate-800 font-semibold">{user.fullName}</span>
+              Lead: <span className="text-slate-800 font-semibold">{user.fullName}</span> ({user.employeeCode}) • All Segments Active (HR, CLAIM, TENDER, ASSESSMENT, ADMIN)
             </p>
           </div>
         </div>
@@ -360,7 +362,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
 
           <button
             onClick={onLogout}
-            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition-colors"
+            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-700 text-xs font-semibold transition-colors cursor-pointer border border-slate-200"
           >
             Sign Out
           </button>
@@ -371,32 +373,47 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
       {sheetSyncMessage && (
         <div className="bg-indigo-600 text-white text-xs px-6 py-2 flex items-center justify-between">
           <span>{sheetSyncMessage}</span>
-          <button onClick={() => setSheetSyncMessage(null)} className="text-white/80 hover:text-white">
+          <button onClick={() => setSheetSyncMessage(null)} className="text-white/80 hover:text-white cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* Navigation Tabs */}
+      {/* Navigation Tabs - All Segments & Capabilities in One Place */}
       <div className="border-b border-slate-200 bg-white px-6 sm:px-8">
         <div className="flex items-center gap-6 text-xs font-semibold">
+          <button
+            onClick={() => setActiveTab("monitor")}
+            className={`py-3.5 border-b-2 flex items-center gap-2 transition-all cursor-pointer ${
+              activeTab === "monitor"
+                ? "border-rose-600 text-rose-700 font-bold"
+                : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            <Video className="w-4 h-4 text-rose-600" />
+            <span>Live Supervision & Camera Wall</span>
+            <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-mono font-bold animate-pulse">
+              LIVE
+            </span>
+          </button>
+
           <button
             onClick={() => setActiveTab("results")}
             className={`py-3.5 border-b-2 flex items-center gap-2 transition-all cursor-pointer ${
               activeTab === "results"
-                ? "border-brand-600 text-brand-700"
+                ? "border-brand-600 text-brand-700 font-bold"
                 : "border-transparent text-slate-500 hover:text-slate-800"
             }`}
           >
             <Users className="w-4 h-4" />
-            <span>Results & Analytics</span>
+            <span>Candidate Results & Scores</span>
           </button>
 
           <button
             onClick={() => setActiveTab("questions")}
             className={`py-3.5 border-b-2 flex items-center gap-2 transition-all cursor-pointer ${
               activeTab === "questions"
-                ? "border-brand-600 text-brand-700"
+                ? "border-brand-600 text-brand-700 font-bold"
                 : "border-transparent text-slate-500 hover:text-slate-800"
             }`}
           >
@@ -408,18 +425,23 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
             onClick={() => setActiveTab("controls")}
             className={`py-3.5 border-b-2 flex items-center gap-2 transition-all cursor-pointer ${
               activeTab === "controls"
-                ? "border-brand-600 text-brand-700"
+                ? "border-brand-600 text-brand-700 font-bold"
                 : "border-transparent text-slate-500 hover:text-slate-800"
             }`}
           >
             <Settings className="w-4 h-4" />
-            <span>Audit & Operational Controls</span>
+            <span>System Controls & Sync</span>
           </button>
         </div>
       </div>
 
       {/* Main Content Area */}
-      <main className="flex-1 p-6 sm:p-8 max-w-7xl mx-auto w-full">
+      {activeTab === "monitor" ? (
+        <div className="flex-1 flex flex-col">
+          <MonitorWall user={user} onLogout={onLogout} isEmbedded={true} />
+        </div>
+      ) : (
+        <main className="flex-1 p-6 sm:p-8 max-w-7xl mx-auto w-full">
         {activeTab === "results" && (
           <div className="space-y-6">
             {/* KPI Cards */}
@@ -772,6 +794,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
           </div>
         )}
       </main>
+      )}
 
       {/* Candidate Review Drawer */}
       {candidateDetails && (

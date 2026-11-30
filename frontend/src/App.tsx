@@ -6,7 +6,6 @@ import { RulesConsentPage } from "./components/RulesConsentPage";
 import { SystemCheckPage } from "./components/SystemCheckPage";
 import { ExamScreen } from "./components/ExamScreen";
 import { SubmissionSuccessPage } from "./components/SubmissionSuccessPage";
-import { MonitorWall } from "./components/MonitorWall";
 import { AdminConsole } from "./components/AdminConsole";
 import { api } from "./services/api";
 import { Language, getInitialLanguage, setStoredLanguage } from "./utils/language";
@@ -19,7 +18,6 @@ export const App: React.FC = () => {
   const [candidateStatus, setCandidateStatus] = useState<CandidateStatus | null>(null);
   const [examData, setExamData] = useState<ExamData | null>(null);
   const [mediaStream, setMediaStream] = useState<MediaStream | null>(null);
-  const [adminView, setAdminView] = useState<"WALL" | "CONSOLE">("WALL");
   const [loading, setLoading] = useState(true);
   const [language, setLanguage] = useState<Language>(getInitialLanguage());
 
@@ -188,49 +186,8 @@ export const App: React.FC = () => {
         />
       )}
 
-      {stage === "STAFF" && session && session.role === "MONITOR" && (
-        <MonitorWall user={session} onLogout={handleLogout} />
-      )}
-
-      {stage === "STAFF" && session && session.role === "ADMIN" && (
-        <div className="flex flex-col min-h-screen">
-          <div className="bg-slate-900 border-b border-slate-800 text-white px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-2.5">
-              <span className="font-bold tracking-wider text-brand-400 font-mono">STAFF ACCESS</span>
-              <span className="text-slate-500">•</span>
-              <span className="text-slate-300">
-                Logged in as <strong className="text-white">{session.fullName}</strong> ({session.role})
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setAdminView("WALL")}
-                className={`px-3 py-1.5 rounded-lg font-medium transition-colors cursor-pointer ${
-                  adminView === "WALL"
-                    ? "bg-brand-600 text-white font-semibold shadow-xs"
-                    : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                }`}
-              >
-                📹 Live Camera Wall (Camera Moments)
-              </button>
-              <button
-                onClick={() => setAdminView("CONSOLE")}
-                className={`px-3 py-1.5 rounded-lg font-medium transition-colors cursor-pointer ${
-                  adminView === "CONSOLE"
-                    ? "bg-brand-600 text-white font-semibold shadow-xs"
-                    : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                }`}
-              >
-                📊 Admin Console & Results
-              </button>
-            </div>
-          </div>
-          {adminView === "WALL" ? (
-            <MonitorWall user={session} onLogout={handleLogout} />
-          ) : (
-            <AdminConsole user={session} onLogout={handleLogout} />
-          )}
-        </div>
+      {stage === "STAFF" && session && (
+        <AdminConsole user={session} onLogout={handleLogout} />
       )}
     </div>
   );

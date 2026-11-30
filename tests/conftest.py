@@ -67,8 +67,8 @@ def setup_and_cleanup_test_db():
         users = [
             ("C-2606026", "Durvesh Parab", "HR Department", "CANDIDATE", None),
             ("E-2606026", "Durvesh Parab", "Admin Operations", "ADMIN", get_pin_hash("123456")),
-            ("HR_ADMIN_01", "HR Admin", "Admin", "ADMIN", get_pin_hash("987123")),
-            ("HR_MONITOR_01", "HR Monitor", "Monitor", "MONITOR", get_pin_hash("654321")),
+            ("HR_ADMIN_01", "HR Admin", "Admin", "ADMIN", get_pin_hash("123456")),
+            ("HR_MONITOR_01", "HR Monitor", "Monitor", "MONITOR", get_pin_hash("123456")),
         ]
         for code, name, dept, role, pin_hash in users:
             r = session.query(Roster).filter_by(employee_code=code).first()

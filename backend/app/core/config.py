@@ -43,11 +43,11 @@ class Settings(BaseSettings):
     # Seed credentials
     DEFAULT_MONITOR_CODE: str = os.getenv("DEFAULT_MONITOR_CODE", "HR_MONITOR_01")
     DEFAULT_MONITOR_NAME: str = os.getenv("DEFAULT_MONITOR_NAME", "Chief Exam Proctor")
-    DEFAULT_MONITOR_PIN: str = os.getenv("DEFAULT_MONITOR_PIN", "654321")
+    DEFAULT_MONITOR_PIN: str = os.getenv("DEFAULT_MONITOR_PIN", "123456")
 
     DEFAULT_ADMIN_CODE: str = os.getenv("DEFAULT_ADMIN_CODE", "HR_ADMIN_01")
     DEFAULT_ADMIN_NAME: str = os.getenv("DEFAULT_ADMIN_NAME", "HR Operations Lead")
-    DEFAULT_ADMIN_PIN: str = os.getenv("DEFAULT_ADMIN_PIN", "987123")
+    DEFAULT_ADMIN_PIN: str = os.getenv("DEFAULT_ADMIN_PIN", "123456")
 
     # WebRTC STUN/TURN
     STUN_URLS: str = os.getenv("STUN_URLS", "stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302")
