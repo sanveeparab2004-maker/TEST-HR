@@ -273,7 +273,7 @@ export class ProctorEngine {
         return;
       }
 
-      if (["WARNING_1", "WARNING_2", "WARNING_3", "FINAL_WARNING", "POST_FINAL_NOTED"].includes(data.warning_tier)) {
+      if (["WARNING_1", "WARNING_2", "WARNING_3", "WARNING_4", "FINAL_WARNING", "POST_FINAL_NOTED"].includes(data.warning_tier)) {
         const warnNum = data.warning_count || 1;
         const remaining = Math.max(0, 5 - warnNum);
         this.callbacks.onWarning(data.warning_tier, data.message, kind, remaining, warnNum);

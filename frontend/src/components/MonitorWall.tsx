@@ -19,6 +19,7 @@ interface CandidateTileData {
   total_questions: number;
   warning_count: number;
   violation_count: number;
+  restart_count?: number;
   status_ring: "green" | "amber" | "red" | "grey";
   is_online: boolean;
   last_violation_at?: string;
@@ -600,17 +601,25 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({ user, onLogout, isEmbe
                         </span>
                       ) : null}
 
-                      {/* Status / Warning Pill */}
-                      <div className="absolute bottom-2 right-2 flex items-center gap-1.5">
+                      {/* Status / Warning Pill & Shuffled Restart Badge */}
+                      <div className="absolute bottom-2 right-2 flex items-center gap-1.5 flex-wrap justify-end">
+                        {c.restart_count && c.restart_count > 0 ? (
+                          <span
+                            className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-600/90 text-white border border-purple-400/40 shadow-xs flex items-center gap-1"
+                            title={`Exceeded 5 warnings. Test restarted with shuffled questions (Restart #${c.restart_count})`}
+                          >
+                            <span>🔀 Shuffled #{c.restart_count}</span>
+                          </span>
+                        ) : null}
                         {c.warning_count > 0 && (
                           <span
                             className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                              c.warning_count >= 4
+                              c.warning_count >= 5
                                 ? "bg-rose-600 text-white animate-pulse"
                                 : "bg-amber-500 text-slate-950"
                             }`}
                           >
-                            {c.warning_count >= 4 ? "FINAL WARN" : `WARN ${c.warning_count}/3`}
+                            {c.warning_count >= 5 ? "FINAL WARN 5/5" : `WARN ${c.warning_count}/5`}
                           </span>
                         )}
                         <span

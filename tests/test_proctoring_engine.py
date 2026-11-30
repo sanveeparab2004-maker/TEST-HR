@@ -92,41 +92,47 @@ def test_warning_state_machine_progression(candidate_user):
         assert v1.warning_count == 1
         assert v1.warning_tier == "WARNING_1"
         assert v1.counted is True
-        assert "Warning 1/3" in v1.message
+        assert "Warning 1/5" in v1.message
 
         # Violation 2 -> WARNING_2
         v2 = report_violation(ViolationReportRequest(kind="WINDOW_BLUR"), current_user=candidate_user, db=session)
         assert v2.warning_count == 2
         assert v2.warning_tier == "WARNING_2"
         assert v2.counted is True
-        assert "Warning 2/3" in v2.message
+        assert "Warning 2/5" in v2.message
 
         # Violation 3 -> WARNING_3
         v3 = report_violation(ViolationReportRequest(kind="FULLSCREEN_EXIT"), current_user=candidate_user, db=session)
         assert v3.warning_count == 3
         assert v3.warning_tier == "WARNING_3"
         assert v3.counted is True
-        assert "Warning 3/3" in v3.message
+        assert "Warning 3/5" in v3.message
 
-        # Violation 4 -> FINAL_WARNING
+        # Violation 4 -> WARNING_4
         v4 = report_violation(ViolationReportRequest(kind="NO_FACE"), current_user=candidate_user, db=session)
         assert v4.warning_count == 4
-        assert v4.warning_tier == "FINAL_WARNING"
+        assert v4.warning_tier == "WARNING_4"
         assert v4.counted is True
-        assert "This is your final warning" in v4.message
+        assert "Warning 4/5" in v4.message
 
-        # Violation 5 -> POST_FINAL_NOTED (Non-terminating: test continues, candidate is NOT kicked out!)
+        # Violation 5 -> FINAL_WARNING (Warning 5/5)
         v5 = report_violation(ViolationReportRequest(kind="LOOKING_AWAY"), current_user=candidate_user, db=session)
         assert v5.warning_count == 5
-        assert v5.warning_tier == "POST_FINAL_NOTED"
+        assert v5.warning_tier == "FINAL_WARNING"
         assert v5.counted is True
-        assert "Activity noted" in v5.message
+        assert "FINAL WARNING" in v5.message
 
-        # Verify Attempt in DB has not been terminated
+        # Violation 6 (After 5 warnings) -> RESTART & Ejection
+        v6 = report_violation(ViolationReportRequest(kind="TAB_SWITCH"), current_user=candidate_user, db=session)
+        assert v6.action == "RESTART"
+        assert v6.warning_tier == "RESTART"
+        assert "ejected" in v6.message.lower()
+
+        # Verify Attempt in DB has restart_count = 1 and warning_count reset to 0
         att = session.query(Attempt).filter_by(id=candidate_user.attempt_id).first()
         assert att.status == "IN_PROGRESS"
-        assert att.warning_count == 5
-        assert att.violation_count == 5
+        assert att.warning_count == 0
+        assert att.restart_count >= 1
     finally:
         session.close()
 

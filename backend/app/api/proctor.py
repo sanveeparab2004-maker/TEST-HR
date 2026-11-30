@@ -3,6 +3,7 @@ from backend.app.services.shuffle_service import generate_attempt_shuffle
 from backend.app.services.sheets_service import queue_or_write_sheet
 from backend.app.models.models import Restart, Question, Option, Answer
 from backend.app.api.candidate import resolve_candidate_attempt
+from sqlalchemy.orm.attributes import flag_modified
 import base64
 import time
 from datetime import datetime, timezone, timedelta
@@ -75,11 +76,11 @@ def report_violation(
             elif warn_num == 3:
                 tier = "WARNING_3"
             elif warn_num == 4:
-                tier = "FINAL_WARNING"
+                tier = "WARNING_4"
             else:
-                tier = "POST_FINAL_NOTED"
+                tier = "FINAL_WARNING"
         else:
-            # 6th counted violation: Trigger RESTART
+            # 6th counted violation: Trigger RESTART & EJECTION
             action = "RESTART"
             tier = "RESTART"
             warn_num = 6
@@ -93,12 +94,20 @@ def report_violation(
             # 2. Preserve candidate saved answers (Never delete candidate work)
             # Answers are safely retained in DB mapped to question_id to prevent candidate data loss
 
-            # 3. Reshuffle questions and options to a brand new order
+            # 3. Reshuffle questions and options to a brand new distinct order
             questions = db.query(Question).filter_by(assessment_id=attempt.assessment_id).all()
             options_by_q = {q.id: db.query(Option).filter_by(question_id=q.id).all() for q in questions}
+            old_order = list(attempt.question_order or [])
             new_q_ids, new_opt_order = generate_attempt_shuffle(questions, options_by_q)
+            for _ in range(5):
+                if new_q_ids != old_order:
+                    break
+                new_q_ids, new_opt_order = generate_attempt_shuffle(questions, options_by_q)
+
             attempt.question_order = new_q_ids
             attempt.option_order = new_opt_order
+            flag_modified(attempt, "question_order")
+            flag_modified(attempt, "option_order")
 
             # 4. Record Restart
             restart_record = Restart(
@@ -196,12 +205,12 @@ def report_violation(
 
     message = ""
     if action == "RESTART":
-        message = "You have exceeded the maximum allowed violations (5). Your test has been restarted from Question 1 with a fresh timer. Your saved answers remain safely preserved."
-    elif tier in ("WARNING_1", "WARNING_2", "WARNING_3"):
-        remaining = 3 - warn_num
-        message = f"Warning {warn_num}/3: Security incident detected ({req.kind}). You have {remaining} warning(s) remaining."
+        message = "You have exceeded the maximum allowed warnings (5). You have been ejected from the test room. Your test has been restarted from Question 1 with completely reshuffled questions."
+    elif tier in ("WARNING_1", "WARNING_2", "WARNING_3", "WARNING_4"):
+        remaining = 5 - warn_num
+        message = f"Warning {warn_num}/5: Security incident detected ({req.kind}). You have {remaining} warning(s) remaining."
     elif tier == "FINAL_WARNING":
-        message = "You have used all 3 warnings. This is your final warning. Your activity is being monitored and reviewed. You may continue the test."
+        message = "You have received Warning 5/5. This is your FINAL WARNING. Any subsequent violation will immediately throw you out of the test and restart it from Question 1 with shuffled questions."
     elif tier == "POST_FINAL_NOTED":
         message = f"Activity noted: {req.kind} logged for proctor review."
     else:

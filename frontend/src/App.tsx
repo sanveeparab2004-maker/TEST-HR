@@ -7,10 +7,11 @@ import { SystemCheckPage } from "./components/SystemCheckPage";
 import { ExamScreen } from "./components/ExamScreen";
 import { SubmissionSuccessPage } from "./components/SubmissionSuccessPage";
 import { AdminConsole } from "./components/AdminConsole";
+import { EjectedRestartPage } from "./components/EjectedRestartPage";
 import { api } from "./services/api";
 import { Language, getInitialLanguage, setStoredLanguage } from "./utils/language";
 
-type AppStage = "LOGIN" | "RULES_CONSENT" | "SYSTEM_CHECK" | "EXAM" | "COMPLETED" | "STAFF";
+type AppStage = "LOGIN" | "RULES_CONSENT" | "SYSTEM_CHECK" | "EXAM" | "COMPLETED" | "STAFF" | "EJECTED";
 
 export const App: React.FC = () => {
   const [session, setSession] = useState<UserSession | null>(null);
@@ -18,6 +19,7 @@ export const App: React.FC = () => {
   const [candidateStatus, setCandidateStatus] = useState<CandidateStatus | null>(null);
   const [examData, setExamData] = useState<ExamData | null>(null);
   const [mediaStream, setMediaStream] = useState<MediaStream | null>(null);
+  const [ejectionInfo, setEjectionInfo] = useState<{ message?: string; kind?: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [language, setLanguage] = useState<Language>(getInitialLanguage());
 
@@ -118,6 +120,25 @@ export const App: React.FC = () => {
     setStage("COMPLETED");
   };
 
+  const handleCandidateEjected = (message: string, kind: string) => {
+    setEjectionInfo({ message, kind });
+    setStage("EJECTED");
+  };
+
+  const handleRestartWithShuffledQuestions = async () => {
+    try {
+      setLoading(true);
+      const freshExam = await api.getExam();
+      setExamData(freshExam);
+      setEjectionInfo(null);
+      setStage("EXAM");
+    } catch (err: any) {
+      alert("Failed to reload restarted exam: " + (err.message || "Unknown error"));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleLogout = () => {
     if (mediaStream) {
       mediaStream.getTracks().forEach((t) => t.stop());
@@ -144,7 +165,7 @@ export const App: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
-      {stage !== "EXAM" && (
+      {stage !== "EXAM" && stage !== "EJECTED" && (
         <Navbar
           user={session}
           onLogout={session ? handleLogout : undefined}
@@ -175,6 +196,16 @@ export const App: React.FC = () => {
           onSubmitted={handleExamSubmitted}
           language={language}
           onLanguageChange={handleLanguageChange}
+          onEjected={handleCandidateEjected}
+        />
+      )}
+
+      {stage === "EJECTED" && session && (
+        <EjectedRestartPage
+          user={session}
+          ejectionInfo={ejectionInfo}
+          onRestartTest={handleRestartWithShuffledQuestions}
+          language={language}
         />
       )}
 

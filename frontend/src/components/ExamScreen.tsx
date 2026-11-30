@@ -17,6 +17,7 @@ interface ExamScreenProps {
   onSubmitted: () => void;
   language?: Language;
   onLanguageChange?: (lang: Language) => void;
+  onEjected?: (message: string, kind: string) => void;
 }
 
 export const ExamScreen: React.FC<ExamScreenProps> = ({
@@ -26,6 +27,7 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
   onSubmitted,
   language,
   onLanguageChange,
+  onEjected,
 }) => {
   const [localLang, setLocalLang] = useState<Language>(getInitialLanguage());
   const currentLanguage = language || localLang;
@@ -44,6 +46,15 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
   const [flagged, setFlagged] = useState<Record<string, boolean>>(examData.flagged || {});
   const [remainingSeconds, setRemainingSeconds] = useState(examData.remainingSeconds);
   const [warningCount, setWarningCount] = useState(examData.warningCount);
+
+  // Sync state if fresh shuffled examData is loaded on restart
+  useEffect(() => {
+    setAnswers(examData.answers || {});
+    setFlagged(examData.flagged || {});
+    setRemainingSeconds(examData.remainingSeconds);
+    setWarningCount(examData.warningCount);
+    setCurrentIndex(0);
+  }, [examData]);
 
   // Proctoring modal & toast states
   const [activeWarning, setActiveWarning] = useState<{
@@ -80,11 +91,17 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
           setWarningCount(calculatedNum);
         },
         onRestart: (message, kind) => {
-          setActiveWarning({ tier: "RESTART", kind, message, remaining: 0, warningNumber: 6 });
-          setWarningCount(0);
-          // Preserve saved answers so candidate never loses answered work
-          setRemainingSeconds(3600);
-          setCurrentIndex(0);
+          if (proctorEngineRef.current) {
+            proctorEngineRef.current.stop();
+          }
+          if (onEjected) {
+            onEjected(message, kind);
+          } else {
+            setActiveWarning({ tier: "RESTART", kind, message, remaining: 0, warningNumber: 6 });
+            setWarningCount(0);
+            setRemainingSeconds(3600);
+            setCurrentIndex(0);
+          }
         },
         onPostFinalNoted: (kind, message) => {
           setPostFinalToast(message);

@@ -29,6 +29,7 @@ class MonitorCandidateTile(BaseModel):
     total_questions: int
     warning_count: int
     violation_count: int
+    restart_count: Optional[int] = 0
     status_ring: str  # green, amber, red, grey
     is_online: bool
     last_violation_at: Optional[datetime] = None
@@ -106,6 +107,7 @@ def get_monitored_candidates(
             total_questions=total_q,
             warning_count=att.warning_count,
             violation_count=att.violation_count,
+            restart_count=att.restart_count or 0,
             status_ring=ring,
             is_online=is_online,
             last_violation_at=last_viol.at if last_viol else None
