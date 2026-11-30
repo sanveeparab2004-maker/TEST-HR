@@ -41,6 +41,7 @@ export interface ExamData {
   sections: SectionInfo[];
   questions: CandidateQuestion[];
   answers: Record<string, number | null>; // questionId -> optionId
+  text_answers?: Record<string, string>; // questionId -> textAnswer
   flagged: Record<string, boolean>;       // questionId -> boolean
   warningCount: number;
   status: string;

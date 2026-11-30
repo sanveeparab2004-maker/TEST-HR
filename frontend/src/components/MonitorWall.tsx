@@ -145,8 +145,8 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({ user, onLogout, isEmbe
           });
           return data.map((c: any) => ({
             ...c,
-            snapshot_frame: frameMap[c.attempt_id]?.frame,
-            is_snapshot_mode: frameMap[c.attempt_id]?.snapMode,
+            snapshot_frame: frameMap[c.attempt_id]?.frame || c.snapshot_frame,
+            is_snapshot_mode: frameMap[c.attempt_id]?.snapMode ?? (!!c.snapshot_frame && !remoteStreams[c.attempt_id]),
           }));
         });
       }
@@ -224,7 +224,7 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({ user, onLogout, isEmbe
               console.error("Add ICE candidate error:", err);
             }
           }
-        } else if (msg.type === "candidate_snapshot") {
+        } else if (msg.type === "candidate_snapshot" || msg.type === "fallback_snapshot") {
           const attId = msg.attempt_id;
           // Attempt WebRTC initiation if not already started
           if (attId && !peerConnections.current[attId]) {

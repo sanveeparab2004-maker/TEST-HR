@@ -176,7 +176,8 @@ export const api = {
   async saveAnswer(
     questionId: number,
     optionId?: number | null,
-    flagged?: boolean
+    flagged?: boolean,
+    textAnswer?: string | null
   ): Promise<{ status: string; remaining_seconds: number }> {
     const res = await fetch(`${API_BASE}/candidate/answer`, {
       method: "POST",
@@ -184,6 +185,7 @@ export const api = {
       body: JSON.stringify({
         question_id: questionId,
         option_id: optionId === undefined ? undefined : optionId,
+        text_answer: textAnswer === undefined ? undefined : textAnswer,
         flagged: flagged === undefined ? undefined : flagged,
       }),
     });
@@ -194,11 +196,14 @@ export const api = {
     return res.json();
   },
 
-  async submitExam(answers?: Record<string, number | null>): Promise<any> {
+  async submitExam(
+    answers?: Record<string, number | null>,
+    textAnswers?: Record<string, string>
+  ): Promise<any> {
     const res = await fetch(`${API_BASE}/candidate/submit`, {
       method: "POST",
       headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
-      body: JSON.stringify({ answers: answers || {} }),
+      body: JSON.stringify({ answers: answers || {}, text_answers: textAnswers || {} }),
     });
     if (!res.ok) {
       const err = await res.json();

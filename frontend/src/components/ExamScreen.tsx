@@ -43,6 +43,7 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number | null>>(examData.answers || {});
+  const [textAnswers, setTextAnswers] = useState<Record<string, string>>(examData.text_answers || {});
   const [flagged, setFlagged] = useState<Record<string, boolean>>(examData.flagged || {});
   const [remainingSeconds, setRemainingSeconds] = useState(examData.remainingSeconds);
   const [warningCount, setWarningCount] = useState(examData.warningCount);
@@ -50,6 +51,7 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
   // Sync state if fresh shuffled examData is loaded on restart
   useEffect(() => {
     setAnswers(examData.answers || {});
+    setTextAnswers(examData.text_answers || {});
     setFlagged(examData.flagged || {});
     setRemainingSeconds(examData.remainingSeconds);
     setWarningCount(examData.warningCount);
@@ -125,6 +127,79 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
       if (proctorEngineRef.current) {
         proctorEngineRef.current.stop();
       }
+    };
+  }, [stream]);
+
+  // Real-time camera snapshot & signaling stream to Proctor Command Wall
+  useEffect(() => {
+    if (!stream) return;
+
+    const token = localStorage.getItem("assess_token");
+    if (!token) return;
+
+    let ws: WebSocket | null = null;
+    let snapshotTimer: any = null;
+    let isDestroyed = false;
+
+    // Offscreen video & canvas for capturing candidate face snapshot
+    const hiddenVideo = document.createElement("video");
+    hiddenVideo.autoplay = true;
+    hiddenVideo.muted = true;
+    hiddenVideo.playsInline = true;
+    hiddenVideo.srcObject = stream;
+    hiddenVideo.play().catch(() => {});
+
+    const canvas = document.createElement("canvas");
+    canvas.width = 240;
+    canvas.height = 180;
+    const ctx = canvas.getContext("2d");
+
+    const sendSnapshot = () => {
+      if (!ws || ws.readyState !== WebSocket.OPEN || !ctx) return;
+      try {
+        if (hiddenVideo.videoWidth > 0 && hiddenVideo.videoHeight > 0) {
+          ctx.drawImage(hiddenVideo, 0, 0, canvas.width, canvas.height);
+          const frame = canvas.toDataURL("image/jpeg", 0.55);
+          ws.send(JSON.stringify({ type: "candidate_snapshot", frame }));
+        }
+      } catch {}
+    };
+
+    const connectWs = () => {
+      if (isDestroyed) return;
+      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const wsUrl = `${protocol}//${window.location.host}/ws/signaling?token=${token}`;
+      ws = new WebSocket(wsUrl);
+
+      ws.onopen = () => {
+        sendSnapshot();
+      };
+
+      ws.onclose = () => {
+        if (!isDestroyed) {
+          setTimeout(connectWs, 4000);
+        }
+      };
+
+      ws.onerror = () => {
+        try {
+          ws?.close();
+        } catch {}
+      };
+    };
+
+    connectWs();
+    snapshotTimer = setInterval(sendSnapshot, 2500);
+
+    return () => {
+      isDestroyed = true;
+      if (snapshotTimer) clearInterval(snapshotTimer);
+      if (ws) {
+        try {
+          ws.close();
+        } catch {}
+      }
+      hiddenVideo.srcObject = null;
     };
   }, [stream]);
 
@@ -205,6 +280,26 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
     [currentIndex, answers, flagged, examData.questions]
   );
 
+  const handleSaveTextAnswer = useCallback(
+    async (text: string) => {
+      const currentQ = examData.questions[currentIndex];
+      if (!currentQ) return;
+
+      setTextAnswers((prev) => ({ ...prev, [currentQ.id]: text }));
+      setSaving(true);
+      setSaveError(false);
+
+      try {
+        await api.saveAnswer(currentQ.id, undefined, flagged[currentQ.id], text);
+      } catch {
+        setSaveError(true);
+      } finally {
+        setSaving(false);
+      }
+    },
+    [currentIndex, flagged, examData.questions]
+  );
+
   const handleToggleFlag = useCallback(async () => {
     const currentQ = examData.questions[currentIndex];
     if (!currentQ) return;
@@ -229,7 +324,7 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
       proctorEngineRef.current.stop();
     }
     try {
-      await api.submitExam(answers);
+      await api.submitExam(answers, textAnswers);
       setShowReviewModal(false);
       onSubmitted();
     } catch (err: any) {
@@ -261,7 +356,9 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
   }, [currentIndex, examData.questions.length, activeWarning, showReviewModal]);
 
   const currentQuestion = examData.questions[currentIndex];
-  const answeredCount = Object.values(answers).filter((v) => v !== null && v !== undefined).length;
+  const answeredCount = examData.questions.filter(
+    (q) => (answers[q.id] !== null && answers[q.id] !== undefined) || Boolean(textAnswers[q.id]?.trim())
+  ).length;
   const progressPercent = Math.round((answeredCount / examData.questions.length) * 100);
 
   // Suggested pace calculation (~72s/question)
@@ -408,6 +505,7 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
             sections={examData.sections}
             currentIndex={currentIndex}
             answers={answers}
+            textAnswers={textAnswers}
             flagged={flagged}
             onSelectQuestion={(idx) => setCurrentIndex(idx)}
             language={currentLanguage}
@@ -464,8 +562,10 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
             <QuestionCard
               question={currentQuestion}
               selectedOptionId={answers[currentQuestion.id] ?? null}
+              textAnswer={textAnswers[currentQuestion.id] || ""}
               isFlagged={!!flagged[currentQuestion.id]}
               onSelectOption={handleSelectOption}
+              onSaveTextAnswer={handleSaveTextAnswer}
               onToggleFlag={handleToggleFlag}
               totalQuestions={examData.questions.length}
               language={currentLanguage}

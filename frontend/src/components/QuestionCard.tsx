@@ -6,8 +6,10 @@ import { Language, formatQuestionStem, formatOptionText, formatSectionName } fro
 interface QuestionCardProps {
   question: CandidateQuestion;
   selectedOptionId: number | null;
+  textAnswer?: string;
   isFlagged: boolean;
   onSelectOption: (optionId: number) => void;
+  onSaveTextAnswer?: (text: string) => void;
   onToggleFlag: () => void;
   totalQuestions?: number;
   language?: Language;
@@ -16,8 +18,10 @@ interface QuestionCardProps {
 export const QuestionCard: React.FC<QuestionCardProps> = ({
   question,
   selectedOptionId,
+  textAnswer,
   isFlagged,
   onSelectOption,
+  onSaveTextAnswer,
   onToggleFlag,
   totalQuestions,
   language = "BOTH",
@@ -88,52 +92,77 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         {formatQuestionStem(question.stem, language)}
       </div>
 
-      {/* Options List */}
-      <div className="space-y-3 pt-2">
-        {question.options.map((opt, idx) => {
-          const isSelected = selectedOptionId === opt.id;
-          return (
-            <button
-              key={opt.id}
-              onClick={() => onSelectOption(opt.id)}
-              className={`w-full text-left p-4 rounded-xl border-2 transition-all flex items-start gap-3.5 cursor-pointer select-none group ${
-                isSelected
-                  ? "border-brand-600 bg-brand-50/50 shadow-sm ring-1 ring-brand-500/30"
-                  : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70"
-              }`}
-            >
-              <div
-                className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 transition-colors ${
+      {/* Options List or Descriptive Text Area */}
+      {question.options.length === 0 ? (
+        <div className="space-y-3 pt-2">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span className="font-semibold uppercase tracking-wider text-slate-700">
+              Descriptive Answer / सविस्तर उत्तर
+            </span>
+            <span className="font-mono text-[11px] text-slate-400">
+              Word count: {(textAnswer || "").trim().split(/\s+/).filter(Boolean).length}
+            </span>
+          </div>
+          <textarea
+            value={textAnswer || ""}
+            onChange={(e) => onSaveTextAnswer?.(e.target.value)}
+            rows={8}
+            placeholder="Type your answer here in your own words. Use practical work examples where relevant... (तुमचे सविस्तर उत्तर येथे लिहा...)"
+            className="w-full p-4 rounded-xl border-2 border-slate-200 bg-white text-slate-800 text-sm focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 focus:outline-none transition-all resize-y leading-relaxed"
+          />
+          <p className="text-xs text-slate-400 italic">
+            Answers are automatically saved securely as you write.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3 pt-2">
+          {question.options.map((opt, idx) => {
+            const isSelected = selectedOptionId === opt.id;
+            return (
+              <button
+                key={opt.id}
+                onClick={() => onSelectOption(opt.id)}
+                className={`w-full text-left p-4 rounded-xl border-2 transition-all flex items-start gap-3.5 cursor-pointer select-none group ${
                   isSelected
-                    ? "bg-brand-600 text-white"
-                    : "bg-slate-100 text-slate-600 group-hover:bg-slate-200"
+                    ? "border-brand-600 bg-brand-50/50 shadow-sm ring-1 ring-brand-500/30"
+                    : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70"
                 }`}
               >
-                {opt.label}
-              </div>
-              <div className="flex-1 text-sm text-slate-800 pt-0.5 leading-normal whitespace-pre-line">
-                {formatOptionText(opt.text, language)}
-              </div>
-              <div className="shrink-0 pt-0.5">
                 <div
-                  className={`w-5 h-5 rounded-full border flex items-center justify-center transition-colors ${
+                  className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 transition-colors ${
                     isSelected
-                      ? "border-brand-600 bg-brand-600 text-white"
-                      : "border-slate-300 bg-white"
+                      ? "bg-brand-600 text-white"
+                      : "bg-slate-100 text-slate-600 group-hover:bg-slate-200"
                   }`}
                 >
-                  {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                  {opt.label}
                 </div>
-              </div>
-            </button>
-          );
-        })}
-      </div>
+                <div className="flex-1 text-sm text-slate-800 pt-0.5 leading-normal whitespace-pre-line">
+                  {formatOptionText(opt.text, language)}
+                </div>
+                <div className="shrink-0 pt-0.5">
+                  <div
+                    className={`w-5 h-5 rounded-full border flex items-center justify-center transition-colors ${
+                      isSelected
+                        ? "border-brand-600 bg-brand-600 text-white"
+                        : "border-slate-300 bg-white"
+                    }`}
+                  >
+                    {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
-      <div className="flex items-center justify-between pt-4 border-t border-slate-100 text-xs text-slate-400">
-        <span>Keyboard shortcut: Press <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[11px] text-slate-600">A</kbd>–<kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[11px] text-slate-600">D</kbd> or <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[11px] text-slate-600">1</kbd>–<kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[11px] text-slate-600">4</kbd> to select</span>
-        <span><kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[11px] text-slate-600">F</kbd> to flag</span>
-      </div>
+      {question.options.length > 0 && (
+        <div className="flex items-center justify-between pt-4 border-t border-slate-100 text-xs text-slate-400">
+          <span>Keyboard shortcut: Press <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[11px] text-slate-600">A</kbd>–<kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[11px] text-slate-600">D</kbd> or <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[11px] text-slate-600">1</kbd>–<kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[11px] text-slate-600">4</kbd> to select</span>
+          <span><kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[11px] text-slate-600">F</kbd> to flag</span>
+        </div>
+      )}
     </div>
   );
 };

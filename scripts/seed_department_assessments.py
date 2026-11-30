@@ -21,10 +21,10 @@ DEPARTMENTS = [
         "code": "CLAIM",
         "title": "CS CREATIVE SOLUTIONS – CLAIM ASSESSMENT",
         "status": "OPEN",
-        "duration_minutes": 60,
-        "total_marks": 100,
+        "duration_minutes": 90,
+        "total_marks": 70,
         "marks_per_question": 1,
-        "description": "Claims Adjudication, Verification, Policy Compliance & Investigation"
+        "description": "CSCS Post Discharge Claims Assessment (50 MCQs + 14 Descriptive Questions)"
     },
     {
         "code": "ASSESSMENT",

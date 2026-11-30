@@ -37,6 +37,7 @@ class CandidateExamResponse(BaseModel):
     sections: List[SectionInfo]
     questions: List[CandidateQuestionSchema]
     answers: Dict[int, Optional[int]]  # question_id -> selected_option_id
+    text_answers: Optional[Dict[int, str]] = None  # question_id -> text answer
     flagged: Dict[int, bool]           # question_id -> bool
     warning_count: int
     status: str
@@ -45,6 +46,7 @@ class CandidateExamResponse(BaseModel):
 class AnswerSaveRequest(BaseModel):
     question_id: int
     option_id: Optional[int] = None
+    text_answer: Optional[str] = None
     flagged: Optional[bool] = None
 
 
@@ -52,6 +54,7 @@ class AnswerSaveResponse(BaseModel):
     status: str
     question_id: int
     option_id: Optional[int]
+    text_answer: Optional[str] = None
     flagged: bool
     saved_at: datetime
     remaining_seconds: int
@@ -83,6 +86,7 @@ class CandidateStatusResponse(BaseModel):
 
 class SubmitRequest(BaseModel):
     answers: Optional[Dict[str, Optional[int]]] = None
+    text_answers: Optional[Dict[str, Optional[str]]] = None
 
 
 class SubmitResponse(BaseModel):

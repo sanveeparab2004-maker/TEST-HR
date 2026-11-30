@@ -151,6 +151,7 @@ class Answer(Base):
     attempt_id = Column(BigInteger().with_variant(Integer, "sqlite"), ForeignKey(f"{SCHEMA_NAME}.attempts.id" if SCHEMA_NAME else "attempts.id", ondelete="CASCADE"), primary_key=True)
     question_id = Column(Integer, ForeignKey(f"{SCHEMA_NAME}.questions.id" if SCHEMA_NAME else "questions.id"), primary_key=True)
     option_id = Column(Integer, ForeignKey(f"{SCHEMA_NAME}.options.id" if SCHEMA_NAME else "options.id"), nullable=True)
+    text_answer = Column(Text, nullable=True)
     flagged = Column(Boolean, nullable=False, default=False)
     answered_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
 

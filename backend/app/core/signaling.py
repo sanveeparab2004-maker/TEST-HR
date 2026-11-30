@@ -18,6 +18,8 @@ class SignalingManager:
         self.candidates: Dict[int, WebSocket] = {}
         # reverse map: WebSocket -> (role, attempt_id)
         self.connection_meta: Dict[WebSocket, Dict[str, Any]] = {}
+        # latest candidate video snapshot frames (attempt_id -> dataURL)
+        self.latest_snapshots: Dict[int, str] = {}
 
     async def connect_monitor(self, ws: WebSocket, user_code: str):
         await ws.accept()
@@ -99,6 +101,8 @@ class SignalingManager:
 
         if role == "CANDIDATE":
             attempt_id = meta.get("attempt_id")
+            if msg_type in ("candidate_snapshot", "fallback_snapshot") and payload.get("frame"):
+                self.latest_snapshots[attempt_id] = payload.get("frame")
             # Forward WebRTC signaling / fallback snapshots from candidate to all monitors
             forward_msg = dict(payload)
             forward_msg["attempt_id"] = attempt_id

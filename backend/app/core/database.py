@@ -113,6 +113,18 @@ def run_advisory_lock_migration():
             except Exception:
                 pass
 
+            # Check answers table
+            try:
+                cursor = conn.execute(text("PRAGMA table_info(answers)"))
+                existing_a_cols = {row[1] for row in cursor.fetchall()}
+                if "text_answer" not in existing_a_cols:
+                    try:
+                        conn.execute(text("ALTER TABLE answers ADD COLUMN text_answer TEXT"))
+                    except Exception:
+                        pass
+            except Exception:
+                pass
+
             # Check violations table
             try:
                 cursor = conn.execute(text("PRAGMA table_info(violations)"))
@@ -145,6 +157,10 @@ def run_advisory_lock_migration():
                 alembic_cfg = Config("alembic.ini")
                 command.upgrade(alembic_cfg, "head")
                 logger.info("Alembic migrations completed successfully.")
+                try:
+                    conn.execute(text("ALTER TABLE answers ADD COLUMN IF NOT EXISTS text_answer TEXT"))
+                except Exception:
+                    pass
             finally:
                 conn.execute(text(f"SELECT pg_advisory_unlock({ADVISORY_LOCK_ID})"))
                 logger.info("Released Postgres advisory lock.")

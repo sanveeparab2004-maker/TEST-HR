@@ -11,7 +11,8 @@ from scripts.import_questions import parse_assessment_docx, load_into_db
 
 @pytest.fixture(scope="session", autouse=True)
 def setup_and_cleanup_test_db():
-    Base.metadata.create_all(bind=engine)
+    from backend.app.core.database import Base, engine, SessionLocal, run_advisory_lock_migration
+    run_advisory_lock_migration()
     session = SessionLocal()
     try:
         # Load questions from docx if available

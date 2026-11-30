@@ -7,6 +7,7 @@ interface QuestionPaletteProps {
   sections: SectionInfo[];
   currentIndex: number;
   answers: Record<string, number | null>;
+  textAnswers?: Record<string, string>;
   flagged: Record<string, boolean>;
   onSelectQuestion: (index: number) => void;
   language?: Language;
@@ -17,6 +18,7 @@ export const QuestionPalette: React.FC<QuestionPaletteProps> = ({
   sections,
   currentIndex,
   answers,
+  textAnswers = {},
   flagged,
   onSelectQuestion,
   language = "BOTH",
@@ -60,7 +62,9 @@ export const QuestionPalette: React.FC<QuestionPaletteProps> = ({
                 {secQuestions.map((q) => {
                   const qIndex = questions.findIndex((item) => item.id === q.id);
                   const isCurrent = qIndex === currentIndex;
-                  const isAnswered = answers[q.id] !== undefined && answers[q.id] !== null;
+                  const isAnswered =
+                    (answers[q.id] !== undefined && answers[q.id] !== null) ||
+                    Boolean(textAnswers[q.id]?.trim());
                   const isFlag = !!flagged[q.id];
 
                   let btnStyle = "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100";

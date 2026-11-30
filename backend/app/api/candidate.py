@@ -433,6 +433,7 @@ def get_exam(
     # Saved answers and flags
     saved_answers_records = db.query(Answer).filter_by(attempt_id=attempt.id).all()
     answers_map = {a.question_id: a.option_id for a in saved_answers_records}
+    text_answers_map = {a.question_id: a.text_answer for a in saved_answers_records if a.text_answer}
     flagged_map = {a.question_id: a.flagged for a in saved_answers_records}
 
     now = datetime.now(timezone.utc)
@@ -460,6 +461,7 @@ def get_exam(
         sections=sections_info,
         questions=shuffled_questions,
         answers=answers_map,
+        text_answers=text_answers_map,
         flagged=flagged_map,
         warning_count=attempt.warning_count,
         status=attempt.status
@@ -491,6 +493,7 @@ def save_answer(
             attempt_id=attempt.id,
             question_id=req.question_id,
             option_id=req.option_id,
+            text_answer=req.text_answer,
             flagged=req.flagged if req.flagged is not None else False,
             answered_at=now
         )
@@ -498,6 +501,8 @@ def save_answer(
     else:
         if req.option_id is not None or "option_id" in req.model_dump(exclude_unset=True):
             ans.option_id = req.option_id
+        if req.text_answer is not None or "text_answer" in req.model_dump(exclude_unset=True):
+            ans.text_answer = req.text_answer
         if req.flagged is not None:
             ans.flagged = req.flagged
         ans.answered_at = now
@@ -513,6 +518,7 @@ def save_answer(
         status="saved",
         question_id=req.question_id,
         option_id=ans.option_id,
+        text_answer=ans.text_answer,
         flagged=ans.flagged,
         saved_at=ans.answered_at,
         remaining_seconds=remaining
@@ -545,6 +551,27 @@ def submit_exam(
                             attempt_id=attempt.id,
                             question_id=q_id,
                             option_id=opt_id,
+                            flagged=False,
+                            answered_at=now
+                        ))
+            except (ValueError, TypeError):
+                continue
+
+    if req and req.text_answers:
+        for q_id_str, txt in req.text_answers.items():
+            try:
+                q_id = int(q_id_str)
+                existing_ans = db.query(Answer).filter_by(attempt_id=attempt.id, question_id=q_id).first()
+                if existing_ans:
+                    if txt is not None:
+                        existing_ans.text_answer = txt
+                        existing_ans.answered_at = now
+                else:
+                    if txt is not None:
+                        db.add(Answer(
+                            attempt_id=attempt.id,
+                            question_id=q_id,
+                            text_answer=txt,
                             flagged=False,
                             answered_at=now
                         ))

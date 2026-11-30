@@ -18,6 +18,9 @@ def test_after_5_warnings_restart_with_shuffled_questions():
 
         att.warning_count = 0
         att.restart_count = 0
+        att.status = "IN_PROGRESS"
+        from datetime import datetime, timezone, timedelta
+        att.deadline_at = datetime.now(timezone.utc) + timedelta(minutes=60)
         original_q_order = list(att.question_order or [])
         db.commit()
 

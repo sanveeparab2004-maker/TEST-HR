@@ -33,6 +33,7 @@ class MonitorCandidateTile(BaseModel):
     status_ring: str  # green, amber, red, grey
     is_online: bool
     last_violation_at: Optional[datetime] = None
+    snapshot_frame: Optional[str] = None
 
 
 class ReviewViolationRequest(BaseModel):
@@ -67,14 +68,28 @@ def get_monitored_candidates(
             deadline = deadline.replace(tzinfo=timezone.utc)
         remaining = max(0, int((deadline - now).total_seconds())) if att.status == "IN_PROGRESS" else 0
 
-        # Answered count (only count non-null options)
-        ans_count = db.query(Answer).filter(Answer.attempt_id == att.id, Answer.option_id.isnot(None)).count()
+        # Answered count (count MCQ or descriptive answers)
+        ans_count = db.query(Answer).filter(
+            Answer.attempt_id == att.id,
+            (Answer.option_id.isnot(None)) | (Answer.text_answer.isnot(None))
+        ).count()
 
         # Last violation
         last_viol = db.query(Violation).filter_by(attempt_id=att.id).order_by(Violation.at.desc()).first()
 
-        # Online check
-        is_online = att.id in signaling_manager.candidates
+        # Online check: WebSocket or active heartbeat
+        from backend.app.api.proctor import _last_heartbeats
+        now_ts = time.time()
+        is_online = (att.id in signaling_manager.candidates) or (
+            att.id in _last_heartbeats and (now_ts - _last_heartbeats[att.id] < 45)
+        )
+
+        # Get latest candidate webcam snapshot frame
+        snap_frame = signaling_manager.latest_snapshots.get(att.id)
+        if not snap_frame:
+            last_snap = db.query(Snapshot).join(Violation).filter(Violation.attempt_id == att.id).order_by(Snapshot.id.desc()).first()
+            if last_snap and last_snap.jpeg:
+                snap_frame = "data:image/jpeg;base64," + base64.b64encode(last_snap.jpeg).decode("ascii")
 
         # Compute status ring color
         if att.status != "IN_PROGRESS":
@@ -110,7 +125,8 @@ def get_monitored_candidates(
             restart_count=att.restart_count or 0,
             status_ring=ring,
             is_online=is_online,
-            last_violation_at=last_viol.at if last_viol else None
+            last_violation_at=last_viol.at if last_viol else None,
+            snapshot_frame=snap_frame
         ))
 
     return tiles
