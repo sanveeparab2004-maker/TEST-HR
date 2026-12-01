@@ -64,6 +64,11 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
   const [candidateDetails, setCandidateDetails] = useState<any | null>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [generatingAi, setGeneratingAi] = useState(false);
+  const [paperFilter, setPaperFilter] = useState<"ALL" | "MCQ" | "WRONG" | "DESC">("ALL");
+  const [evalMarks, setEvalMarks] = useState<Record<number, string>>({});
+  const [evalComments, setEvalComments] = useState<Record<number, string>>({});
+  const [savingEval, setSavingEval] = useState(false);
+  const [evalMessage, setEvalMessage] = useState<string | null>(null);
 
   // Device lock release form
   const [releaseEmpCode, setReleaseEmpCode] = useState("");
@@ -122,13 +127,63 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
   const handleOpenCandidate = async (attemptId: number) => {
     setSelectedAttemptId(attemptId);
     setLoadingDetails(true);
+    setEvalMessage(null);
+    setPaperFilter("ALL");
     try {
       const res = await fetch(`/api/admin/candidate/${attemptId}/details`, {
         headers: { Authorization: `Bearer ${localStorage.getItem("assess_token") || ""}` },
       });
-      if (res.ok) setCandidateDetails(await res.json());
+      if (res.ok) {
+        const data = await res.json();
+        setCandidateDetails(data);
+        const m: Record<number, string> = {};
+        const c: Record<number, string> = {};
+        for (const q of data.questions || []) {
+          if (q.is_descriptive) {
+            m[q.question_id] = q.awarded_marks !== null && q.awarded_marks !== undefined ? String(q.awarded_marks) : "";
+            c[q.question_id] = q.evaluator_comment || "";
+          }
+        }
+        setEvalMarks(m);
+        setEvalComments(c);
+      }
     } catch {} finally {
       setLoadingDetails(false);
+    }
+  };
+
+  const handleSaveEvaluation = async () => {
+    if (!selectedAttemptId || !candidateDetails) return;
+    setSavingEval(true);
+    setEvalMessage(null);
+    try {
+      const evaluations = (candidateDetails.questions || [])
+        .filter((q: any) => q.is_descriptive)
+        .map((q: any) => ({
+          question_id: q.question_id,
+          awarded_marks: evalMarks[q.question_id] !== "" && evalMarks[q.question_id] !== undefined ? Number(evalMarks[q.question_id]) : null,
+          evaluator_comment: evalComments[q.question_id] || "",
+        }));
+      const res = await fetch(`/api/admin/candidate/${selectedAttemptId}/evaluate`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("assess_token") || ""}`,
+        },
+        body: JSON.stringify({ evaluations }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setEvalMessage(`Error: ${data.detail || "Failed to save evaluation"}`);
+      } else {
+        setEvalMessage(`Saved! Total: ${data.total_score}/70 (${data.percentage}%) — ${data.result} (${data.band})`);
+        await handleOpenCandidate(selectedAttemptId);
+        await fetchDashboardData();
+      }
+    } catch (e: any) {
+      setEvalMessage(`Error: ${e.message || "Network error"}`);
+    } finally {
+      setSavingEval(false);
     }
   };
 
@@ -441,7 +496,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
                 <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
                   <p className="text-xs font-medium text-emerald-600 uppercase tracking-wider">Completed (Submitted)</p>
                   <p className="text-3xl font-extrabold text-emerald-600 font-mono mt-1">{stats.submitted_count}</p>
-                  <p className="text-[11px] text-slate-400 mt-1">Pass Mark: 35 / 100</p>
+                  <p className="text-[11px] text-slate-400 mt-1">Pass Mark: 49 / 70 (70%)</p>
                 </div>
 
                 <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
@@ -602,7 +657,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
                                   onClick={() => handleOpenCandidate(r.attempt_id!)}
                                   className="px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-semibold cursor-pointer"
                                 >
-                                  Review
+                                  View Paper & Grade
                                 </button>
                               )}
                               <button
@@ -858,6 +913,156 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
                       <span className="text-slate-800 text-xs mt-0.5 block font-medium">{candidateDetails.candidate_profile.current_post || "N/A"}</span>
                     </div>
                   </div>
+                </div>
+              )}
+
+              {/* Full Paper & Attempted Answers with Corrections */}
+              {Array.isArray(candidateDetails.questions) && candidateDetails.questions.length > 0 && (
+                <div className="space-y-4 pt-2 border-t border-slate-200">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-sm font-bold text-slate-900">
+                        Full Question Paper & Attempted Answers ({candidateDetails.questions.length} Questions)
+                      </h4>
+                      <p className="text-xs text-slate-500">
+                        MCQs show candidate selection vs. official answer key. Descriptive questions can be graded below.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 text-xs">
+                      {(["ALL", "MCQ", "WRONG", "DESC"] as const).map((f) => (
+                        <button
+                          key={f}
+                          onClick={() => setPaperFilter(f)}
+                          className={`px-2.5 py-1 rounded-lg font-medium border cursor-pointer ${
+                            paperFilter === f
+                              ? "bg-brand-600 text-white border-brand-600"
+                              : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                          }`}
+                        >
+                          {f === "ALL" ? "All" : f === "MCQ" ? "MCQs" : f === "WRONG" ? "Wrong / Blank" : "Descriptive"}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {evalMessage && (
+                    <div className={`p-3 rounded-xl text-xs font-medium border ${
+                      evalMessage.startsWith("Error") ? "bg-rose-50 text-rose-800 border-rose-200" : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                    }`}>
+                      {evalMessage}
+                    </div>
+                  )}
+
+                  <div className="space-y-3">
+                    {candidateDetails.questions
+                      .filter((q: any) => {
+                        if (paperFilter === "MCQ") return !q.is_descriptive;
+                        if (paperFilter === "WRONG") return !q.is_descriptive && !q.is_correct;
+                        if (paperFilter === "DESC") return q.is_descriptive;
+                        return true;
+                      })
+                      .map((q: any, idx: number) => (
+                        <div
+                          key={q.question_id}
+                          className={`p-4 rounded-xl border text-xs space-y-2 ${
+                            q.is_descriptive
+                              ? "bg-slate-50 border-slate-200"
+                              : q.is_correct
+                              ? "bg-emerald-50/40 border-emerald-200"
+                              : "bg-rose-50/40 border-rose-200"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                {q.section_name} • Q{q.source_number || idx + 1}
+                              </span>
+                              <p className="font-semibold text-slate-900 text-xs mt-0.5">{q.stem}</p>
+                            </div>
+                            {!q.is_descriptive ? (
+                              <span className={`shrink-0 px-2 py-0.5 rounded-full font-bold text-[10px] ${
+                                q.is_correct ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"
+                              }`}>
+                                {q.is_correct ? "CORRECT (+1)" : q.selected_option_id ? "WRONG (0)" : "UNANSWERED (0)"}
+                              </span>
+                            ) : (
+                              <span className="shrink-0 px-2 py-0.5 rounded-full font-bold text-[10px] bg-brand-100 text-brand-800">
+                                Max: {q.max_marks} Marks
+                              </span>
+                            )}
+                          </div>
+
+                          {!q.is_descriptive ? (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                              <div className={`p-2 rounded-lg border ${
+                                q.is_correct ? "bg-emerald-50 border-emerald-200" : "bg-white border-rose-200"
+                              }`}>
+                                <span className="text-[10px] uppercase font-bold text-slate-400 block">Candidate Answer</span>
+                                <span className="font-medium text-slate-800">
+                                  {q.selected_label ? `${q.selected_label}. ${q.selected_text}` : "Unanswered"}
+                                </span>
+                              </div>
+                              <div className="p-2 rounded-lg border bg-emerald-50/70 border-emerald-200">
+                                <span className="text-[10px] uppercase font-bold text-emerald-700 block">Correct Answer</span>
+                                <span className="font-semibold text-emerald-900">
+                                  {q.correct_label ? `${q.correct_label}. ${q.correct_text}` : "N/A"}
+                                </span>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="space-y-2 pt-1">
+                              <div className="p-2.5 rounded-lg bg-white border border-slate-200">
+                                <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Candidate Written Answer</span>
+                                <p className="text-slate-800 whitespace-pre-wrap leading-relaxed">
+                                  {q.text_answer || "No written answer submitted."}
+                                </p>
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                <div>
+                                  <label className="text-[10px] uppercase font-bold text-slate-500 block mb-1">
+                                    Marks (0 – {q.max_marks})
+                                  </label>
+                                  <input
+                                    type="number"
+                                    step="0.01"
+                                    min="0"
+                                    max={q.max_marks}
+                                    value={evalMarks[q.question_id] ?? ""}
+                                    onChange={(e) => setEvalMarks((prev) => ({ ...prev, [q.question_id]: e.target.value }))}
+                                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono bg-white"
+                                    placeholder={`0 - ${q.max_marks}`}
+                                  />
+                                </div>
+                                <div className="sm:col-span-2">
+                                  <label className="text-[10px] uppercase font-bold text-slate-500 block mb-1">
+                                    HR Evaluator Comment
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={evalComments[q.question_id] ?? ""}
+                                    onChange={(e) => setEvalComments((prev) => ({ ...prev, [q.question_id]: e.target.value }))}
+                                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"
+                                    placeholder="Optional feedback..."
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                  </div>
+
+                  {candidateDetails.questions.some((q: any) => q.is_descriptive) && (
+                    <div className="sticky bottom-0 bg-white/95 backdrop-blur-xs py-3 border-t border-slate-200 flex justify-end">
+                      <button
+                        onClick={handleSaveEvaluation}
+                        disabled={savingEval}
+                        className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50"
+                      >
+                        {savingEval ? "Saving Evaluation..." : "Save Descriptive Evaluation & Update Result"}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

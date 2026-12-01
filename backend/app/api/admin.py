@@ -243,7 +243,10 @@ def get_candidate_details(
     if not attempt:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attempt not found")
 
-    questions = db.query(Question).filter_by(assessment_id=attempt.assessment_id).order_by(Question.source_number).all()
+    questions = db.query(Question).filter(
+        Question.assessment_id == attempt.assessment_id,
+        (Question.department != "HR_ARCHIVED") | (Question.department == None)
+    ).order_by(Question.source_number).all()
     answers = db.query(Answer).filter_by(attempt_id=attempt.id).all()
     ans_by_q = {a.question_id: a.option_id for a in answers}
     text_ans_by_q = {a.question_id: a.text_answer for a in answers if a.text_answer}
