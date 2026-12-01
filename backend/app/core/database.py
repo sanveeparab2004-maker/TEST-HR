@@ -90,6 +90,12 @@ def run_advisory_lock_migration():
                     "sheet_synced": "BOOLEAN DEFAULT 0",
                     "sheet_synced_at": "DATETIME",
                     "score": "SMALLINT",
+                    "mcq_score": "NUMERIC(6, 2)",
+                    "descriptive_score": "NUMERIC(6, 2)",
+                    "evaluation_status": "VARCHAR(20) DEFAULT 'PENDING'",
+                    "evaluated_by": "VARCHAR(64)",
+                    "evaluated_at": "DATETIME",
+                    "name_mismatch_flag": "BOOLEAN DEFAULT 0",
                     "percentage": "NUMERIC(5, 2)",
                     "band": "TEXT",
                     "section_scores": "TEXT",
@@ -119,11 +125,19 @@ def run_advisory_lock_migration():
             try:
                 cursor = conn.execute(text("PRAGMA table_info(answers)"))
                 existing_a_cols = {row[1] for row in cursor.fetchall()}
-                if "text_answer" not in existing_a_cols:
-                    try:
-                        conn.execute(text("ALTER TABLE answers ADD COLUMN text_answer TEXT"))
-                    except Exception:
-                        pass
+                a_patches = {
+                    "text_answer": "TEXT",
+                    "awarded_marks": "NUMERIC(5, 2)",
+                    "evaluator_comment": "TEXT",
+                    "evaluated_by": "VARCHAR(64)",
+                    "evaluated_at": "DATETIME",
+                }
+                for col, col_def in a_patches.items():
+                    if col not in existing_a_cols:
+                        try:
+                            conn.execute(text(f"ALTER TABLE answers ADD COLUMN {col} {col_def}"))
+                        except Exception:
+                            pass
             except Exception:
                 pass
 
@@ -167,10 +181,24 @@ def run_advisory_lock_migration():
                 alembic_cfg = Config("alembic.ini")
                 command.upgrade(alembic_cfg, "head")
                 logger.info("Alembic migrations completed successfully.")
-                try:
-                    conn.execute(text("ALTER TABLE answers ADD COLUMN IF NOT EXISTS text_answer TEXT"))
-                except Exception:
-                    pass
+                pg_patches = [
+                    "ALTER TABLE answers ADD COLUMN IF NOT EXISTS text_answer TEXT",
+                    "ALTER TABLE answers ADD COLUMN IF NOT EXISTS awarded_marks NUMERIC(5, 2)",
+                    "ALTER TABLE answers ADD COLUMN IF NOT EXISTS evaluator_comment TEXT",
+                    "ALTER TABLE answers ADD COLUMN IF NOT EXISTS evaluated_by VARCHAR(64)",
+                    "ALTER TABLE answers ADD COLUMN IF NOT EXISTS evaluated_at TIMESTAMPTZ",
+                    "ALTER TABLE attempts ADD COLUMN IF NOT EXISTS mcq_score NUMERIC(6, 2)",
+                    "ALTER TABLE attempts ADD COLUMN IF NOT EXISTS descriptive_score NUMERIC(6, 2)",
+                    "ALTER TABLE attempts ADD COLUMN IF NOT EXISTS evaluation_status VARCHAR(20) NOT NULL DEFAULT 'PENDING'",
+                    "ALTER TABLE attempts ADD COLUMN IF NOT EXISTS evaluated_by VARCHAR(64)",
+                    "ALTER TABLE attempts ADD COLUMN IF NOT EXISTS evaluated_at TIMESTAMPTZ",
+                    "ALTER TABLE attempts ADD COLUMN IF NOT EXISTS name_mismatch_flag BOOLEAN NOT NULL DEFAULT FALSE",
+                ]
+                for stmt in pg_patches:
+                    try:
+                        conn.execute(text(stmt))
+                    except Exception:
+                        pass
             finally:
                 try:
                     conn.execute(text(f"SELECT pg_advisory_unlock({ADVISORY_LOCK_ID})"))

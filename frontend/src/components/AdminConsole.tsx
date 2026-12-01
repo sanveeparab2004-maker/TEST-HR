@@ -532,7 +532,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
                       <th className="py-3.5 px-4">Candidate</th>
                       <th className="py-3.5 px-3">Department</th>
                       <th className="py-3.5 px-3">Status</th>
-                      <th className="py-3.5 px-3 text-center">Score (/100)</th>
+                      <th className="py-3.5 px-3 text-center">Score (/70)</th>
                       <th className="py-3.5 px-3 text-center">Result</th>
                       <th className="py-3.5 px-3 text-center">Violations</th>
                       <th className="py-3.5 px-3 text-right">Actions</th>
@@ -552,8 +552,11 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
                         </td>
                       </tr>
                     ) : (
-                      filteredResults.map((r) => {
-                        const isPass = r.score !== null && r.score >= 35;
+                      filteredResults.map((r: any) => {
+                        const evalStatus = r.evaluation_status || "EVALUATED";
+                        const totalS = r.total_score ?? r.score;
+                        const isPending = evalStatus === "PENDING" && (r.status === "SUBMITTED" || r.status === "AUTO_SUBMITTED");
+                        const isPass = !isPending && totalS !== null && totalS >= 49;
                         return (
                           <tr key={r.employee_code} className="hover:bg-slate-50/60 transition-colors">
                             <td className="py-3.5 px-4">
@@ -581,10 +584,14 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
                               )}
                             </td>
                             <td className="py-3.5 px-3 text-center font-mono font-bold text-slate-800">
-                              {r.score !== null ? `${r.score}` : "—"}
+                              {totalS !== null ? `${totalS}` : "—"}
                             </td>
                             <td className="py-3.5 px-3 text-center">
-                              {r.score !== null ? (
+                              {isPending ? (
+                                <span className="px-2 py-0.5 rounded-full font-bold text-[10px] bg-amber-100 text-amber-800">
+                                  PENDING EVALUATION
+                                </span>
+                              ) : totalS !== null ? (
                                 <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
                                   isPass ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"
                                 }`}>
@@ -821,11 +828,11 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
                 <div>
                   <p className="text-xs font-semibold text-brand-700 uppercase">Score Secured</p>
                   <p className="text-3xl font-extrabold text-brand-900 font-mono">
-                    {candidateDetails.score} <span className="text-lg text-brand-600 font-normal">/ 100</span>
+                    {candidateDetails.score} <span className="text-lg text-brand-600 font-normal">/ 70</span>
                   </p>
                   <p className="text-xs text-brand-700 mt-0.5">
-                    Status: <strong className={candidateDetails.score >= 35 ? "text-emerald-700" : "text-rose-700"}>
-                      {candidateDetails.score >= 35 ? "PASS" : "FAIL"}
+                    Status: <strong className={candidateDetails.score >= 49 ? "text-emerald-700" : "text-rose-700"}>
+                      {candidateDetails.score >= 49 ? "PASS" : "FAIL"}
                     </strong>
                   </p>
                 </div>

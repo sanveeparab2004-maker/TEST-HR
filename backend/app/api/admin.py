@@ -169,6 +169,16 @@ def get_all_results(
                 sub = att.submitted_at.replace(tzinfo=timezone.utc) if att.submitted_at.tzinfo is None else att.submitted_at
                 time_taken = max(0, int((sub - start).total_seconds()))
 
+            mcq_s = float(att.mcq_score) if att.mcq_score is not None else (float(att.score) if att.score is not None else None)
+            desc_s = float(att.descriptive_score) if att.descriptive_score is not None else None
+            eval_status = getattr(att, "evaluation_status", "PENDING") or "PENDING"
+            if eval_status == "EVALUATED" and mcq_s is not None:
+                total_s = round(mcq_s + (desc_s or 0.0), 2)
+                res_label = "PASS" if total_s >= 49.0 else "FAIL"
+            else:
+                total_s = mcq_s
+                res_label = "PENDING EVALUATION" if att.status in ("SUBMITTED", "AUTO_SUBMITTED") else "IN PROGRESS"
+
             results.append({
                 "attempt_id": att.id,
                 "employee_code": c.employee_code,
@@ -176,7 +186,12 @@ def get_all_results(
                 "department": c.department,
                 "status": att.status,
                 "score": att.score,
-                "percentage": float(att.percentage) if att.percentage else None,
+                "mcq_score": mcq_s,
+                "descriptive_score": desc_s,
+                "total_score": total_s,
+                "evaluation_status": eval_status,
+                "result": res_label,
+                "percentage": float(att.percentage) if att.percentage is not None else None,
                 "band": att.band,
                 "warning_count": att.warning_count,
                 "violation_count": att.violation_count,
@@ -199,6 +214,11 @@ def get_all_results(
                 "department": c.department,
                 "status": "NOT_STARTED",
                 "score": None,
+                "mcq_score": None,
+                "descriptive_score": None,
+                "total_score": None,
+                "evaluation_status": "PENDING",
+                "result": "NOT_STARTED",
                 "percentage": None,
                 "band": None,
                 "warning_count": 0,
@@ -233,14 +253,28 @@ def get_candidate_details(
     for o in all_opts:
         opts_by_q.setdefault(o.question_id, []).append(o)
 
+    ans_obj_by_q = {a.question_id: a for a in answers}
     # Questions review
     review_list = []
     for q in questions:
         opts = opts_by_q.get(q.id, [])
+        is_desc = len(opts) == 0
         correct_opt = next((o for o in opts if o.is_correct), None)
         selected_opt_id = ans_by_q.get(q.id)
         selected_opt = next((o for o in opts if o.id == selected_opt_id), None)
         text_ans = text_ans_by_q.get(q.id)
+        ans_obj = ans_obj_by_q.get(q.id)
+
+        sec_name = q.section.name if q.section else ""
+        if is_desc:
+            if "Section A" in sec_name or "Section B" in sec_name:
+                max_m = 1.67
+            elif "Section C" in sec_name or "Section D" in sec_name:
+                max_m = 1.25
+            else:
+                max_m = float(q.marks or 2)
+        else:
+            max_m = float(q.marks or 1)
 
         is_corr = (selected_opt_id == correct_opt.id) if (selected_opt_id and correct_opt) else False
 
@@ -249,11 +283,15 @@ def get_candidate_details(
             "source_number": q.source_number,
             "stem": q.stem,
             "marks": q.marks,
-            "section_name": q.section.name,
+            "max_marks": max_m,
+            "is_descriptive": is_desc,
+            "section_name": sec_name,
             "selected_option_id": selected_opt_id,
             "selected_label": selected_opt.label if selected_opt else ("DESC" if text_ans else None),
             "selected_text": selected_opt.text if selected_opt else (text_ans or "Unanswered"),
             "text_answer": text_ans,
+            "awarded_marks": float(ans_obj.awarded_marks) if (ans_obj and ans_obj.awarded_marks is not None) else None,
+            "evaluator_comment": ans_obj.evaluator_comment if ans_obj else None,
             "correct_option_id": correct_opt.id if correct_opt else None,
             "correct_label": correct_opt.label if correct_opt else None,
             "correct_text": correct_opt.text if correct_opt else None,
@@ -690,3 +728,111 @@ def reconcile_sheet_and_db(
             "error": str(e),
             "db_submitted_count": len(db_attempt_ids)
         }
+
+
+@router.post("/candidate/{attempt_id}/evaluate")
+def evaluate_descriptive_answers(
+    attempt_id: int,
+    payload: Dict[str, Any],
+    current_user: SessionUser = Depends(require_role("ADMIN")),
+    db: Session = Depends(get_db)
+):
+    """Save HR descriptive evaluation marks & comments and recalculate final score/result."""
+    from backend.app.services.grading import determine_band
+
+    attempt = db.query(Attempt).filter_by(id=attempt_id).first()
+    if not attempt:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attempt not found")
+
+    items = payload.get("evaluations") or []
+    if not isinstance(items, list):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid evaluations list")
+
+    now = datetime.now(timezone.utc)
+    questions = db.query(Question).filter_by(assessment_id=attempt.assessment_id).all()
+    q_by_id = {q.id: q for q in questions}
+    answers = db.query(Answer).filter_by(attempt_id=attempt.id).all()
+    ans_by_q = {a.question_id: a for a in answers}
+
+    for item in items:
+        qid = item.get("question_id")
+        if qid not in q_by_id:
+            continue
+        q = q_by_id[qid]
+        sec_name = q.section.name if q.section else ""
+        if "Section A" in sec_name or "Section B" in sec_name:
+            max_m = 1.67
+        elif "Section C" in sec_name or "Section D" in sec_name:
+            max_m = 1.25
+        else:
+            max_m = float(q.marks or 2)
+
+        raw_marks = item.get("awarded_marks")
+        if raw_marks is not None:
+            try:
+                val = float(raw_marks)
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=400, detail=f"Invalid marks for question {qid}")
+            if val < 0 or val > max_m + 0.01:
+                raise HTTPException(status_code=400, detail=f"Marks for Q{q.source_number} must be between 0 and {max_m}")
+        else:
+            val = None
+
+        ans = ans_by_q.get(qid)
+        if not ans:
+            ans = Answer(attempt_id=attempt.id, question_id=qid, flagged=False, answered_at=now)
+            db.add(ans)
+            ans_by_q[qid] = ans
+
+        ans.awarded_marks = val
+        ans.evaluator_comment = item.get("evaluator_comment")
+        ans.evaluated_by = current_user.employee_code
+        ans.evaluated_at = now
+
+    db.flush()
+
+    # Recalculate descriptive_score
+    desc_total = 0.0
+    for a in ans_by_q.values():
+        if a.awarded_marks is not None:
+            desc_total += float(a.awarded_marks)
+    desc_total = round(min(20.0, desc_total), 2)
+
+    mcq_s = float(attempt.mcq_score) if attempt.mcq_score is not None else float(attempt.score or 0)
+    total_s = round(mcq_s + desc_total, 2)
+    total_possible = float(attempt.assessment.total_marks or 70)
+    pct = round((total_s / total_possible) * 100.0, 2) if total_possible > 0 else 0.0
+
+    attempt.descriptive_score = desc_total
+    attempt.score = int(round(total_s))
+    attempt.percentage = pct
+    attempt.band = determine_band(pct)
+    attempt.evaluation_status = "EVALUATED"
+    attempt.evaluated_by = current_user.employee_code
+    attempt.evaluated_at = now
+
+    db.add(AuditLog(
+        actor=current_user.employee_code,
+        action="HR_EVALUATE_DESCRIPTIVE",
+        entity="attempt",
+        detail={
+            "attempt_id": attempt.id,
+            "mcq_score": mcq_s,
+            "descriptive_score": desc_total,
+            "total_score": total_s,
+            "percentage": pct,
+            "band": attempt.band,
+        }
+    ))
+    db.commit()
+
+    return {
+        "attempt_id": attempt.id,
+        "mcq_score": mcq_s,
+        "descriptive_score": desc_total,
+        "total_score": total_s,
+        "percentage": pct,
+        "band": attempt.band,
+        "evaluation_status": attempt.evaluation_status,
+        "result": "PASS" if total_s >= 49.0 else "FAIL",
+    }

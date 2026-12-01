@@ -54,7 +54,7 @@ def test_all_correct_scores_100(sample_test_setup):
     assert result["score"] == 100
     assert result["max_score"] == 100
     assert result["percentage"] == 100.0
-    assert result["band"] == "Excellent (Strong practical understanding)"
+    assert result["band"] == "Exceptional"
     assert len(result["missed_questions"]) == 0
 
     # Section totals check
@@ -70,7 +70,7 @@ def test_all_wrong_scores_zero(sample_test_setup):
     result = grade_attempt(answers, questions_map, sections)
     assert result["score"] == 0
     assert result["percentage"] == 0.0
-    assert result["band"] == "Requires Training (Reassessment recommended)"
+    assert result["band"] == "Poor"
     assert len(result["missed_questions"]) == 50
 
 
@@ -82,19 +82,22 @@ def test_all_blank_scores_zero(sample_test_setup):
     result = grade_attempt(answers, questions_map, sections)
     assert result["score"] == 0
     assert result["percentage"] == 0.0
-    assert result["band"] == "Requires Training (Reassessment recommended)"
+    assert result["band"] == "Poor"
     assert len(result["missed_questions"]) == 50
     assert all(m["is_unanswered"] for m in result["missed_questions"])
 
 
 def test_band_boundaries():
-    assert determine_band(85.0) == "Excellent (Strong practical understanding)"
-    assert determine_band(84.9) == "Good (Minor areas for improvement)"
-    assert determine_band(70.0) == "Good (Minor areas for improvement)"
-    assert determine_band(69.9) == "Needs Improvement (Further guidance recommended)"
-    assert determine_band(50.0) == "Needs Improvement (Further guidance recommended)"
-    assert determine_band(49.9) == "Requires Training (Reassessment recommended)"
-    assert determine_band(0.0) == "Requires Training (Reassessment recommended)"
+    assert determine_band(90.0) == "Exceptional"
+    assert determine_band(80.0) == "Excellent"
+    assert determine_band(79.9) == "Good"
+    assert determine_band(70.0) == "Good"
+    assert determine_band(69.9) == "Average"
+    assert determine_band(60.0) == "Average"
+    assert determine_band(59.9) == "Below Average"
+    assert determine_band(40.0) == "Below Average"
+    assert determine_band(39.9) == "Poor"
+    assert determine_band(0.0) == "Poor"
 
 
 def test_shuffled_options_marking(sample_test_setup):
@@ -111,7 +114,7 @@ def test_shuffled_options_marking(sample_test_setup):
     result = grade_attempt(answers, questions_map, sections)
     assert result["score"] == 50
     assert result["percentage"] == 50.0
-    assert result["band"] == "Needs Improvement (Further guidance recommended)"
+    assert result["band"] == "Below Average"
 
 
 def test_recompute_gives_identical_score(sample_test_setup):

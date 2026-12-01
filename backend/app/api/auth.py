@@ -63,7 +63,7 @@ def login(
             db.add(entry)
             db.commit()
             db.refresh(entry)
-        elif target_dept in ("CLAIM", "TENDER", "ADMIN"):
+        elif target_dept in ("HR", "CLAIM", "TENDER", "ADMIN"):
             # Open enrollment: allow anyone with employee code and name to login
             entry = Roster(
                 employee_code=code,
@@ -84,9 +84,9 @@ def login(
                 )
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=GENERIC_AUTH_ERROR)
 
-    # If existing candidate logs in for CLAIM/TENDER/ADMIN, update department track so they can take the exam
+    # If existing candidate logs in for HR/CLAIM/TENDER/ADMIN, update department track so they can take the exam
     if entry.role == "CANDIDATE":
-        if target_dept in ("CLAIM", "TENDER", "ADMIN") and entry.department != target_dept:
+        if target_dept in ("HR", "CLAIM", "TENDER", "ADMIN") and entry.department != target_dept:
             entry.department = target_dept
             db.commit()
 
@@ -108,7 +108,7 @@ def login(
     roster_clean = clean_name(entry.full_name)
 
     names_match = False
-    if target_dept in ("CLAIM", "TENDER", "ADMIN") and entry.role == "CANDIDATE":
+    if target_dept in ("HR", "CLAIM", "TENDER", "ADMIN") and entry.role == "CANDIDATE":
         names_match = True
         if entered_name and entry.full_name != entered_name:
             entry.full_name = entered_name

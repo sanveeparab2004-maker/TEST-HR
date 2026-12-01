@@ -4,20 +4,26 @@ from decimal import Decimal, ROUND_HALF_UP
 
 def determine_band(percentage: float) -> str:
     """Determine performance band based on percentage score.
-    
-    85–100: Excellent (Strong practical understanding)
-    70–84: Good (Minor areas for improvement)
-    50–69: Needs Improvement (Further guidance recommended)
-    Below 50: Requires Training (Reassessment recommended)
+
+    90-100: Exceptional
+    80-89.99: Excellent
+    70-79.99: Good
+    60-69.99: Average
+    40-59.99: Below Average
+    Below 40: Poor
     """
-    if percentage >= 85.0:
-        return "Excellent (Strong practical understanding)"
+    if percentage >= 90.0:
+        return "Exceptional"
+    elif percentage >= 80.0:
+        return "Excellent"
     elif percentage >= 70.0:
-        return "Good (Minor areas for improvement)"
-    elif percentage >= 50.0:
-        return "Needs Improvement (Further guidance recommended)"
+        return "Good"
+    elif percentage >= 60.0:
+        return "Average"
+    elif percentage >= 40.0:
+        return "Below Average"
     else:
-        return "Requires Training (Reassessment recommended)"
+        return "Poor"
 
 
 def grade_attempt(

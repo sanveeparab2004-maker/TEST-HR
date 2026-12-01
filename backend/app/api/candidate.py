@@ -296,7 +296,11 @@ def _grade_and_finalize_attempt(attempt: Attempt, db: Session, new_status: str, 
     attempt.submitted_at = now
 
     assessment = attempt.assessment
-    questions = db.query(Question).filter_by(assessment_id=assessment.id).all()
+    q_order_ids = set(attempt.question_order or [])
+    questions = db.query(Question).filter(
+        Question.assessment_id == assessment.id,
+        Question.id.in_(q_order_ids) if q_order_ids else True,
+    ).all()
     sections = db.query(Section).filter_by(assessment_id=assessment.id).all()
     answers = db.query(Answer).filter_by(attempt_id=attempt.id).all()
 
@@ -306,11 +310,15 @@ def _grade_and_finalize_attempt(attempt: Attempt, db: Session, new_status: str, 
     for o in all_opts:
         opts_by_q.setdefault(o.question_id, []).append(o)
 
-    q_key_map = {}
+    mcq_key_map = {}
+    has_descriptive = False
     for q in questions:
         opts = opts_by_q.get(q.id, [])
+        if not opts:
+            has_descriptive = True
+            continue
         correct_opt = next((o for o in opts if o.is_correct), None)
-        q_key_map[q.id] = {
+        mcq_key_map[q.id] = {
             "correct_option_id": correct_opt.id if correct_opt else None,
             "marks": q.marks,
             "section_id": q.section_id,
@@ -322,12 +330,21 @@ def _grade_and_finalize_attempt(attempt: Attempt, db: Session, new_status: str, 
     sec_map = {s.id: s.name for s in sections}
     ans_map = {a.question_id: a.option_id for a in answers}
 
-    grade_res = grade_attempt(ans_map, q_key_map, sec_map, negative_marking=assessment.negative_marking)
+    grade_res = grade_attempt(ans_map, mcq_key_map, sec_map, negative_marking=assessment.negative_marking)
 
+    attempt.mcq_score = grade_res["score"]
     attempt.score = grade_res["score"]
-    attempt.percentage = grade_res["percentage"]
-    attempt.band = grade_res["band"]
     attempt.section_scores = grade_res["section_scores"]
+    if has_descriptive:
+        attempt.evaluation_status = "PENDING"
+        attempt.descriptive_score = None
+        attempt.percentage = None
+        attempt.band = "Pending Evaluation"
+    else:
+        attempt.evaluation_status = "EVALUATED"
+        attempt.descriptive_score = 0
+        attempt.percentage = grade_res["percentage"]
+        attempt.band = grade_res["band"]
 
     db.add(AuditLog(
         actor=actor,
