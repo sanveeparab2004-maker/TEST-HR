@@ -35,6 +35,12 @@ async def lifespan(app: FastAPI):
             seed_ashtapradhan_roster()
         except Exception as e:
             print("[Lifespan] Ashtapradhan roster notice:", e)
+        # Ensure HR Competency assessment (50 MCQs + 14 Descriptive) is seeded safely
+        try:
+            from scripts.import_hr_competency_70 import import_hr_competency_assessment
+            import_hr_competency_assessment()
+        except Exception as e:
+            print("[Lifespan] HR assessment notice:", e)
         # Ensure Claim assessment (50 MCQs + 14 Descriptive) is seeded safely
         try:
             from scripts.import_claim_50_questions import import_claim_assessment

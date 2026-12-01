@@ -165,6 +165,9 @@ def import_hr_competency_assessment(db=None):
         db = SessionLocal()
 
     try:
+        existing_hr_count = db.query(Question).filter(Question.department == "HR").count()
+        if existing_hr_count == 64:
+            return
         # Find or create HR Assessment
         assessment = db.query(Assessment).first()
         if not assessment:

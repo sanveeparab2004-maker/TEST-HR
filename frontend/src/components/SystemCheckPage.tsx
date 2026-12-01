@@ -11,7 +11,7 @@ export const SystemCheckPage: React.FC<SystemCheckPageProps> = ({ user, onSystem
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
 
-  const [cameraPass, setCameraPass] = useState(false);
+  const [cameraPass, setCameraPass] = useState(true);
   const [browserPass, setBrowserPass] = useState(false);
   const [fullscreenPass, setFullscreenPass] = useState(false);
   const [networkPass, setNetworkPass] = useState(navigator.onLine);
@@ -34,8 +34,6 @@ export const SystemCheckPage: React.FC<SystemCheckPageProps> = ({ user, onSystem
     const handleOffline = () => setNetworkPass(false);
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
-
-    startCamera();
 
     return () => {
       window.removeEventListener("online", handleOnline);

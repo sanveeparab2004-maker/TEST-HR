@@ -554,8 +554,8 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
 
         {/* Centre: Question Card & Controls */}
         <div className="lg:col-span-8 xl:col-span-9 order-1 lg:order-2 space-y-6 relative">
-          {/* Local Camera Off Curtain (client-side only, zero server upload) */}
-          {isCameraOff && (
+          {/* Local Camera Off Curtain disabled */}
+          {false && isCameraOff && (
             <div className="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-xl flex flex-col items-center justify-center p-8 text-center text-white space-y-6 animate-fadeIn">
               <div className="w-20 h-20 rounded-3xl bg-rose-600/20 border-2 border-rose-500 flex items-center justify-center text-rose-500 shadow-xl shadow-rose-950/50">
                 <CameraOff className="w-10 h-10 animate-pulse" />
@@ -657,7 +657,7 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
       </main>
 
       {/* Floating Local-Only Self Camera Tile */}
-      <SelfCameraTile stream={stream} warningCount={warningCount} />
+      {/* Camera monitoring disabled */}
 
       {/* Fullscreen Warning Modal (Warnings 1..5, and RESTART) */}
       {activeWarning && (
