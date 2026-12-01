@@ -14,7 +14,7 @@ interface ExamScreenProps {
   user: UserSession;
   examData: ExamData;
   stream: MediaStream | null;
-  onSubmitted: () => void;
+  onSubmitted: (submitResult?: any) => void;
   language?: Language;
   onLanguageChange?: (lang: Language) => void;
   onEjected?: (message: string, kind: string) => void;
@@ -78,10 +78,23 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
   // Submission modal state
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
-  // Queue for offline autosave retry
-  const pendingSaveQueue = useRef<Array<{ qId: number; optId: number | null; flag?: boolean }>>([]);
+  // Refs for closure-safe concurrent submission, debounced descriptive saves, and offline retry
+  const answersRef = useRef<Record<string, number | null>>(answers);
+  const textAnswersRef = useRef<Record<string, string>>(textAnswers);
+  const isSubmittingRef = useRef(false);
+  const textSaveTimersRef = useRef<Record<number, any>>({});
+  const pendingSaveQueue = useRef<Array<{ qId: number; optId?: number | null; text?: string | null; flag?: boolean }>>([]);
   const proctorEngineRef = useRef<ProctorEngine | null>(null);
+
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
+
+  useEffect(() => {
+    textAnswersRef.current = textAnswers;
+  }, [textAnswers]);
 
   // Initialize Proctoring Engine on mount
   useEffect(() => {
@@ -101,11 +114,11 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
           } else {
             setActiveWarning({ tier: "RESTART", kind, message, remaining: 0, warningNumber: 6 });
             setWarningCount(0);
-            setRemainingSeconds(3600);
+            setRemainingSeconds((examData.durationMinutes || 90) * 60);
             setCurrentIndex(0);
           }
         },
-        onPostFinalNoted: (kind, message) => {
+        onPostFinalNoted: (_kind, message) => {
           setPostFinalToast(message);
           setWarningCount((prev) => prev + 1);
           setTimeout(() => setPostFinalToast(null), 5000);
@@ -127,89 +140,20 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
       if (proctorEngineRef.current) {
         proctorEngineRef.current.stop();
       }
+      // Clear any pending debounce timers on unmount
+      Object.values(textSaveTimersRef.current).forEach((t) => clearTimeout(t));
     };
   }, [stream]);
 
-  // Real-time camera snapshot & signaling stream to Proctor Command Wall
-  useEffect(() => {
-    if (!stream) return;
-
-    const token = localStorage.getItem("assess_token");
-    if (!token) return;
-
-    let ws: WebSocket | null = null;
-    let snapshotTimer: any = null;
-    let isDestroyed = false;
-
-    // Offscreen video & canvas for capturing candidate face snapshot
-    const hiddenVideo = document.createElement("video");
-    hiddenVideo.autoplay = true;
-    hiddenVideo.muted = true;
-    hiddenVideo.playsInline = true;
-    hiddenVideo.srcObject = stream;
-    hiddenVideo.play().catch(() => {});
-
-    const canvas = document.createElement("canvas");
-    canvas.width = 240;
-    canvas.height = 180;
-    const ctx = canvas.getContext("2d");
-
-    const sendSnapshot = () => {
-      if (!ws || ws.readyState !== WebSocket.OPEN || !ctx) return;
-      try {
-        if (hiddenVideo.videoWidth > 0 && hiddenVideo.videoHeight > 0) {
-          ctx.drawImage(hiddenVideo, 0, 0, canvas.width, canvas.height);
-          const frame = canvas.toDataURL("image/jpeg", 0.55);
-          ws.send(JSON.stringify({ type: "candidate_snapshot", frame }));
-        }
-      } catch {}
-    };
-
-    const connectWs = () => {
-      if (isDestroyed) return;
-      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-      const wsUrl = `${protocol}//${window.location.host}/ws/signaling?token=${token}`;
-      ws = new WebSocket(wsUrl);
-
-      ws.onopen = () => {
-        sendSnapshot();
-      };
-
-      ws.onclose = () => {
-        if (!isDestroyed) {
-          setTimeout(connectWs, 4000);
-        }
-      };
-
-      ws.onerror = () => {
-        try {
-          ws?.close();
-        } catch {}
-      };
-    };
-
-    connectWs();
-    snapshotTimer = setInterval(sendSnapshot, 2500);
-
-    return () => {
-      isDestroyed = true;
-      if (snapshotTimer) clearInterval(snapshotTimer);
-      if (ws) {
-        try {
-          ws.close();
-        } catch {}
-      }
-      hiddenVideo.srcObject = null;
-    };
-  }, [stream]);
-
-  // Server clock timer countdown (1-second tick)
+  // Server clock timer countdown (1-second tick); jitters auto-submit 0-3s on 0 to prevent synchronized bursts
   useEffect(() => {
     const timer = setInterval(() => {
       setRemainingSeconds((prev) => {
         if (prev <= 1) {
           clearInterval(timer);
-          handleFinalSubmit();
+          setTimeout(() => {
+            handleFinalSubmit();
+          }, Math.floor(Math.random() * 2500));
           return 0;
         }
         return prev - 1;
@@ -243,7 +187,7 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
 
     for (const item of queue) {
       try {
-        await api.saveAnswer(item.qId, item.optId, item.flag);
+        await api.saveAnswer(item.qId, item.optId, item.flag, item.text);
       } catch {
         pendingSaveQueue.current.push(item);
       }
@@ -280,22 +224,37 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
     [currentIndex, answers, flagged, examData.questions]
   );
 
+  // Debounced autosave for descriptive text answers so rapid typing never floods the server
   const handleSaveTextAnswer = useCallback(
-    async (text: string) => {
+    (text: string) => {
       const currentQ = examData.questions[currentIndex];
       if (!currentQ) return;
+      const qId = currentQ.id;
+      const flagVal = flagged[qId];
 
-      setTextAnswers((prev) => ({ ...prev, [currentQ.id]: text }));
-      setSaving(true);
-      setSaveError(false);
+      setTextAnswers((prev) => ({ ...prev, [qId]: text }));
 
-      try {
-        await api.saveAnswer(currentQ.id, undefined, flagged[currentQ.id], text);
-      } catch {
-        setSaveError(true);
-      } finally {
-        setSaving(false);
+      if (textSaveTimersRef.current[qId]) {
+        clearTimeout(textSaveTimersRef.current[qId]);
       }
+
+      textSaveTimersRef.current[qId] = setTimeout(async () => {
+        delete textSaveTimersRef.current[qId];
+        setSaving(true);
+        setSaveError(false);
+        try {
+          await api.saveAnswer(qId, undefined, flagVal, text);
+        } catch {
+          pendingSaveQueue.current.push({
+            qId,
+            text,
+            flag: flagVal,
+          });
+          setSaveError(true);
+        } finally {
+          setSaving(false);
+        }
+      }, 800);
     },
     [currentIndex, flagged, examData.questions]
   );
@@ -319,18 +278,46 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
   }, [currentIndex, flagged, answers, examData.questions]);
 
   const handleFinalSubmit = async () => {
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setSubmitting(true);
+    setSubmitError(null);
+
+    // Clear pending debounce timers since latest answersRef/textAnswersRef are flushed directly in submit body
+    Object.values(textSaveTimersRef.current).forEach((t) => clearTimeout(t));
+    textSaveTimersRef.current = {};
+
     if (proctorEngineRef.current) {
       proctorEngineRef.current.stop();
     }
+
     try {
-      await api.submitExam(answers, textAnswers);
+      const submitRes = await api.submitExam(answersRef.current, textAnswersRef.current);
       setShowReviewModal(false);
-      onSubmitted();
+      onSubmitted(submitRes);
     } catch (err: any) {
-      console.warn("Submit notice:", err);
-      setShowReviewModal(false);
-      onSubmitted();
+      const errMsg = String(err?.message || "");
+      // Check server status if already submitted or connection dropped after processing
+      try {
+        const st = await api.getStatus();
+        if (st.status === "SUBMITTED" || st.status === "AUTO_SUBMITTED" || errMsg.toLowerCase().includes("already")) {
+          setShowReviewModal(false);
+          onSubmitted(st);
+          return;
+        }
+      } catch {}
+
+      if (errMsg.toLowerCase().includes("already")) {
+        setShowReviewModal(false);
+        onSubmitted();
+        return;
+      }
+
+      setSubmitError(
+        errMsg || "Connection interrupted while submitting. Your answers are saved locally — please click Confirm & Submit again."
+      );
+      setShowReviewModal(true);
+      isSubmittingRef.current = false;
     } finally {
       setSubmitting(false);
     }
@@ -357,8 +344,10 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
   ).length;
   const progressPercent = Math.round((answeredCount / examData.questions.length) * 100);
 
-  // Suggested pace calculation (~72s/question)
-  const idealAnsweredByNow = Math.floor((3600 - remainingSeconds) / 72);
+  // Suggested pace calculation scaled to full exam duration
+  const totalDurationSec = (examData.durationMinutes || 60) * 60;
+  const secPerQuestion = examData.questions.length > 0 ? totalDurationSec / examData.questions.length : 72;
+  const idealAnsweredByNow = Math.floor(Math.max(0, totalDurationSec - remainingSeconds) / secPerQuestion);
   const paceStatus = answeredCount >= idealAnsweredByNow ? "On Track" : "Running Behind";
 
   // Timer formatting
@@ -641,13 +630,19 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
       {/* Submission Review Modal */}
       <SubmissionReviewModal
         isOpen={showReviewModal}
-        onClose={() => setShowReviewModal(false)}
+        onClose={() => {
+          if (!submitting) {
+            setSubmitError(null);
+            setShowReviewModal(false);
+          }
+        }}
         onConfirmSubmit={handleFinalSubmit}
         totalQuestions={examData.questions.length}
         answeredCount={answeredCount}
         flaggedCount={Object.values(flagged).filter(Boolean).length}
         remainingSeconds={remainingSeconds}
         loading={submitting}
+        errorMessage={submitError}
       />
     </div>
   );

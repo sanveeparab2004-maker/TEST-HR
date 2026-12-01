@@ -361,13 +361,17 @@ def login(
             json.dumps(ordered_q_ids),
             json.dumps(option_order)
         ]
-        queue_or_write_sheet(
-            db=db,
-            operation="append_attempt",
-            idempotency_key=f"attempt_{attempt.id}_init",
-            payload={"row": sheet_attempt_row},
-            attempt_id=attempt.id
-        )
+        try:
+            queue_or_write_sheet(
+                db=db,
+                operation="append_attempt",
+                idempotency_key=f"attempt_{attempt.id}_init",
+                payload={"row": sheet_attempt_row},
+                attempt_id=attempt.id,
+                defer_external_write=True
+            )
+        except Exception:
+            db.rollback()
 
     token = create_access_token({
         "sub": code,

@@ -152,13 +152,15 @@ def get_all_results(
 
     candidates = db.query(Roster).filter_by(role="CANDIDATE", is_active=True).all()
     attempts_by_code = {a.employee_code: a for a in db.query(Attempt).all()}
+    confirmed_attempt_ids = {
+        att_id for (att_id,) in db.query(Violation.attempt_id).filter_by(review_status="CONFIRMED").distinct().all()
+    }
 
     results = []
     for c in candidates:
         att = attempts_by_code.get(c.employee_code)
         if att:
-            # Check confirmed violations
-            has_confirmed = db.query(Violation).filter_by(attempt_id=att.id, review_status="CONFIRMED").count() > 0
+            has_confirmed = att.id in confirmed_attempt_ids
             integ = compute_integrity_status(att.warning_count, att.violation_count, has_confirmed)
 
             time_taken = None
@@ -224,14 +226,21 @@ def get_candidate_details(
     questions = db.query(Question).filter_by(assessment_id=attempt.assessment_id).order_by(Question.source_number).all()
     answers = db.query(Answer).filter_by(attempt_id=attempt.id).all()
     ans_by_q = {a.question_id: a.option_id for a in answers}
+    text_ans_by_q = {a.question_id: a.text_answer for a in answers if a.text_answer}
+    q_ids = [q.id for q in questions]
+    all_opts = db.query(Option).filter(Option.question_id.in_(q_ids)).all() if q_ids else []
+    opts_by_q: Dict[int, List[Option]] = {}
+    for o in all_opts:
+        opts_by_q.setdefault(o.question_id, []).append(o)
 
     # Questions review
     review_list = []
     for q in questions:
-        opts = db.query(Option).filter_by(question_id=q.id).all()
+        opts = opts_by_q.get(q.id, [])
         correct_opt = next((o for o in opts if o.is_correct), None)
         selected_opt_id = ans_by_q.get(q.id)
         selected_opt = next((o for o in opts if o.id == selected_opt_id), None)
+        text_ans = text_ans_by_q.get(q.id)
 
         is_corr = (selected_opt_id == correct_opt.id) if (selected_opt_id and correct_opt) else False
 
@@ -242,8 +251,9 @@ def get_candidate_details(
             "marks": q.marks,
             "section_name": q.section.name,
             "selected_option_id": selected_opt_id,
-            "selected_label": selected_opt.label if selected_opt else None,
-            "selected_text": selected_opt.text if selected_opt else "Unanswered",
+            "selected_label": selected_opt.label if selected_opt else ("DESC" if text_ans else None),
+            "selected_text": selected_opt.text if selected_opt else (text_ans or "Unanswered"),
+            "text_answer": text_ans,
             "correct_option_id": correct_opt.id if correct_opt else None,
             "correct_label": correct_opt.label if correct_opt else None,
             "correct_text": correct_opt.text if correct_opt else None,

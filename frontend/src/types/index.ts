@@ -58,6 +58,7 @@ export interface CandidateStatus {
   warningCount: number;
   showScore: boolean;
   score?: number | null;
+  totalMarks?: number | null;
   percentage?: number | null;
   band?: string | null;
   result?: "PASS" | "FAIL" | null;

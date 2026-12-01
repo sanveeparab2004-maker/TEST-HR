@@ -23,6 +23,8 @@ if is_sqlite:
 else:
     engine_kwargs["pool_size"] = settings.DB_POOL_SIZE
     engine_kwargs["max_overflow"] = settings.DB_MAX_OVERFLOW
+    engine_kwargs["pool_timeout"] = settings.DB_POOL_TIMEOUT
+    engine_kwargs["pool_recycle"] = settings.DB_POOL_RECYCLE
 
 engine = create_engine(db_url, **engine_kwargs)
 
@@ -147,10 +149,18 @@ def run_advisory_lock_migration():
         return
     ADVISORY_LOCK_ID = 892374823
     try:
-        with engine.connect() as conn:
-            conn.execute(text(f"SELECT pg_advisory_lock({ADVISORY_LOCK_ID})"))
+        with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+            acquired = False
+            for _ in range(10):
+                res = conn.execute(text(f"SELECT pg_try_advisory_lock({ADVISORY_LOCK_ID})")).scalar()
+                if res:
+                    acquired = True
+                    break
+                time.sleep(0.5)
+            if not acquired:
+                logger.warning("Could not acquire Postgres advisory lock within 5s; skipping duplicate migration.")
+                return
             logger.info("Acquired Postgres advisory lock for migrations.")
-            # Lock will be released when connection closes or explicitly
             try:
                 from alembic import command
                 from alembic.config import Config
@@ -162,7 +172,10 @@ def run_advisory_lock_migration():
                 except Exception:
                     pass
             finally:
-                conn.execute(text(f"SELECT pg_advisory_unlock({ADVISORY_LOCK_ID})"))
-                logger.info("Released Postgres advisory lock.")
+                try:
+                    conn.execute(text(f"SELECT pg_advisory_unlock({ADVISORY_LOCK_ID})"))
+                    logger.info("Released Postgres advisory lock.")
+                except Exception:
+                    pass
     except Exception as e:
         logger.error(f"Migration error: {e}")

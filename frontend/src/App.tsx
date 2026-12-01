@@ -109,9 +109,33 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleExamSubmitted = async () => {
+  const handleExamSubmitted = async (submitResult?: any) => {
     if (mediaStream) {
       mediaStream.getTracks().forEach((track) => track.stop());
+    }
+    if (submitResult && (submitResult.show_score !== undefined || submitResult.showScore !== undefined)) {
+      setCandidateStatus((prev) => ({
+        employeeCode: submitResult.employeeCode || prev?.employeeCode || session?.employeeCode || "",
+        fullName: submitResult.fullName || prev?.fullName || session?.fullName || "",
+        consentAt: prev?.consentAt || new Date().toISOString(),
+        status: "SUBMITTED",
+        startedAt: prev?.startedAt || null,
+        deadlineAt: prev?.deadlineAt || null,
+        remainingSeconds: 0,
+        warningCount: prev?.warningCount || 0,
+        showScore: submitResult.show_score ?? submitResult.showScore ?? true,
+        score: submitResult.score,
+        totalMarks: submitResult.total_marks ?? submitResult.totalMarks,
+        percentage: submitResult.percentage,
+        band: submitResult.band,
+        result: submitResult.result,
+        correctCount: submitResult.correct_count ?? submitResult.correctCount,
+        wrongCount: submitResult.wrong_count ?? submitResult.wrongCount,
+        unansweredCount: submitResult.unanswered_count ?? submitResult.unansweredCount,
+        timeTakenFormatted: submitResult.time_taken_formatted ?? submitResult.timeTakenFormatted,
+      }));
+      setStage("COMPLETED");
+      return;
     }
     try {
       const st = await api.getStatus();

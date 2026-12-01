@@ -97,41 +97,89 @@ def resolve_candidate_attempt(current_user: SessionUser, db: Session, auto_creat
 
 
 
-def sync_submission_to_google_sheet(attempt: Attempt, db: Session):
-    """Sync completed exam results to Google Sheet (Attempts, Answers, All Results, and Dept tabs)."""
+def _as_utc(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
+
+
+def _compute_question_counts(questions, all_opts, answers_list):
+    """Compute MCQ correct/wrong and total unanswered (accounting for descriptive text answers)."""
+    correct_opts = {o.question_id: o.id for o in all_opts if o.is_correct}
+    mcq_qids = {o.question_id for o in all_opts}
+    ans_by_q = {a.question_id: a for a in answers_list}
+
+    corr_cnt = 0
+    wrg_cnt = 0
+    unans_cnt = 0
+    for q in questions:
+        ans = ans_by_q.get(q.id)
+        if q.id in mcq_qids:
+            opt_id = ans.option_id if ans else None
+            if not opt_id:
+                unans_cnt += 1
+            elif opt_id == correct_opts.get(q.id):
+                corr_cnt += 1
+            else:
+                wrg_cnt += 1
+        else:
+            # Descriptive question
+            txt = (ans.text_answer or "").strip() if ans else ""
+            if not txt:
+                unans_cnt += 1
+    return corr_cnt, wrg_cnt, unans_cnt
+
+
+def _format_duration(started_at: Optional[datetime], submitted_at: Optional[datetime]) -> Optional[str]:
+    s_at = _as_utc(started_at)
+    sub_at = _as_utc(submitted_at)
+    if not s_at or not sub_at:
+        return None
+    total_sec = max(0, int((sub_at - s_at).total_seconds()))
+    return f"{total_sec // 60:02d}:{total_sec % 60:02d}"
+
+
+def sync_submission_to_google_sheet(
+    attempt: Attempt,
+    db: Session,
+    defer_external_write: bool = True,
+    auto_commit: bool = True
+):
+    """Queue (or sync) completed exam results to Google Sheet without blocking candidate HTTP requests."""
     now = datetime.now(timezone.utc)
     assessment = attempt.assessment
     roster_entry = db.query(Roster).filter_by(employee_code=attempt.employee_code).first()
     dept_name = (roster_entry.department if roster_entry else None) or (assessment.settings or {}).get("department", "HR")
 
-    # Pass / Fail evaluation (pass mark: 35)
     pass_status = "PASS" if (attempt.score or 0) >= settings.PASS_MARKS else "FAIL"
 
-    # Time taken in minutes
     time_taken_min = 0.0
-    if attempt.started_at and attempt.submitted_at:
-        diff_sec = (attempt.submitted_at - attempt.started_at).total_seconds()
-        time_taken_min = round(max(0.0, diff_sec / 60.0), 1)
+    s_at = _as_utc(attempt.started_at)
+    sub_at = _as_utc(attempt.submitted_at)
+    if s_at and sub_at:
+        time_taken_min = round(max(0.0, (sub_at - s_at).total_seconds() / 60.0), 1)
 
-    # Rank calculations with tie-breaker (higher score, then lower time taken)
-    def attempt_sort_key(a):
-        t = (a.submitted_at - a.started_at).total_seconds() if (a.submitted_at and a.started_at) else 99999
-        return (-(a.score or 0), t)
+    # Lightweight rank calculation (only scalar columns, no JSON blobs loaded)
+    def row_sort_key(r):
+        rs = _as_utc(r[2])
+        re_ = _as_utc(r[3])
+        t = (re_ - rs).total_seconds() if (re_ and rs) else 99999
+        return (-(r[1] or 0), t)
 
-    all_dept_attempts = db.query(Attempt).filter(
+    dept_rows = db.query(Attempt.id, Attempt.score, Attempt.started_at, Attempt.submitted_at).filter(
         Attempt.assessment_id == attempt.assessment_id,
         Attempt.status.in_(["SUBMITTED", "AUTO_SUBMITTED"])
     ).all()
-    sorted_dept = sorted(all_dept_attempts, key=attempt_sort_key)
-    rank_dept = next((idx for idx, a in enumerate(sorted_dept, 1) if a.id == attempt.id), 1)
+    sorted_dept = sorted(dept_rows, key=row_sort_key)
+    rank_dept = next((idx for idx, r in enumerate(sorted_dept, 1) if r[0] == attempt.id), 1)
 
-    all_attempts = db.query(Attempt).filter(
+    all_rows = db.query(Attempt.id, Attempt.score, Attempt.started_at, Attempt.submitted_at).filter(
         Attempt.status.in_(["SUBMITTED", "AUTO_SUBMITTED"])
     ).all()
-    sorted_all = sorted(all_attempts, key=attempt_sort_key)
-    rank_overall = next((idx for idx, a in enumerate(sorted_all, 1) if a.id == attempt.id), 1)
+    sorted_all = sorted(all_rows, key=row_sort_key)
+    rank_overall = next((idx for idx, r in enumerate(sorted_all, 1) if r[0] == attempt.id), 1)
 
-    # 1. Update Attempts tab
+    # 1. Queue Attempts tab write
     attempt_row = [
         attempt.id,
         attempt.employee_code,
@@ -154,13 +202,16 @@ def sync_submission_to_google_sheet(attempt: Attempt, db: Session):
         operation="append_attempt",
         idempotency_key=f"attempt_{attempt.id}_final",
         payload={"row": attempt_row},
-        attempt_id=attempt.id
+        attempt_id=attempt.id,
+        defer_external_write=defer_external_write,
+        auto_commit=False
     )
 
-    # 2. Append Answers rows
+    # 2. Queue Answers rows
     answers = db.query(Answer).filter_by(attempt_id=attempt.id).all()
     q_map = {q.id: q for q in db.query(Question).filter_by(assessment_id=attempt.assessment_id).all()}
-    opt_map = {o.id: o for o in db.query(Option).filter(Option.question_id.in_(list(q_map.keys()))).all()}
+    q_id_list = list(q_map.keys())
+    opt_map = {o.id: o for o in db.query(Option).filter(Option.question_id.in_(q_id_list)).all()} if q_id_list else {}
 
     answer_rows = []
     for ans in answers:
@@ -168,16 +219,24 @@ def sync_submission_to_google_sheet(attempt: Attempt, db: Session):
         selected_opt = opt_map.get(ans.option_id) if ans.option_id else None
         correct_opt = next((o for o in opt_map.values() if o.question_id == ans.question_id and o.is_correct), None)
 
-        is_corr = (selected_opt and correct_opt and selected_opt.id == correct_opt.id)
+        if selected_opt:
+            selected_display = f"{selected_opt.label}: {selected_opt.text}"
+        elif ans.text_answer:
+            selected_display = ans.text_answer
+        else:
+            selected_display = "UNANSWERED"
+
+        is_corr = bool(selected_opt and correct_opt and selected_opt.id == correct_opt.id)
         marks_awd = (q.marks if q else 2) if is_corr else 0
+        status_label = "DESCRIPTIVE" if (ans.text_answer and not correct_opt) else ("CORRECT" if is_corr else "INCORRECT")
 
         answer_rows.append([
             attempt.id,
             attempt.employee_code,
             ans.question_id,
-            f"{selected_opt.label}: {selected_opt.text}" if selected_opt else "UNANSWERED",
+            selected_display,
             f"{correct_opt.label}: {correct_opt.text}" if correct_opt else "",
-            "CORRECT" if is_corr else "INCORRECT",
+            status_label,
             marks_awd,
             ans.answered_at.isoformat() if ans.answered_at else ""
         ])
@@ -188,10 +247,12 @@ def sync_submission_to_google_sheet(attempt: Attempt, db: Session):
             operation="append_answers",
             idempotency_key=f"answers_{attempt.id}",
             payload={"rows": answer_rows},
-            attempt_id=attempt.id
+            attempt_id=attempt.id,
+            defer_external_write=defer_external_write,
+            auto_commit=False
         )
 
-    # 3. Append All Results and Dept tab row
+    # 3. Queue All Results and Dept tab row
     all_results_row = [
         attempt.id,
         attempt.employee_code,
@@ -213,63 +274,90 @@ def sync_submission_to_google_sheet(attempt: Attempt, db: Session):
         operation="sync_all_results",
         idempotency_key=f"results_{attempt.id}",
         payload={"row": all_results_row, "department": dept_name},
-        attempt_id=attempt.id
+        attempt_id=attempt.id,
+        defer_external_write=defer_external_write,
+        auto_commit=False
     )
 
-    attempt.sheet_synced = True
-    attempt.sheet_synced_at = now
+    attempt.sheet_synced = not defer_external_write
+    if not defer_external_write:
+        attempt.sheet_synced_at = now
+    if auto_commit:
+        db.commit()
+
+
+def _grade_and_finalize_attempt(attempt: Attempt, db: Session, new_status: str, actor: str, action: str):
+    """Grade attempt using batch queries (no N+1) and queue sheet sync atomically in 1 commit."""
+    now = datetime.now(timezone.utc)
+    attempt.status = new_status
+    attempt.submitted_at = now
+
+    assessment = attempt.assessment
+    questions = db.query(Question).filter_by(assessment_id=assessment.id).all()
+    sections = db.query(Section).filter_by(assessment_id=assessment.id).all()
+    answers = db.query(Answer).filter_by(attempt_id=attempt.id).all()
+
+    q_ids = [q.id for q in questions]
+    all_opts = db.query(Option).filter(Option.question_id.in_(q_ids)).all() if q_ids else []
+    opts_by_q: Dict[int, List[Option]] = {}
+    for o in all_opts:
+        opts_by_q.setdefault(o.question_id, []).append(o)
+
+    q_key_map = {}
+    for q in questions:
+        opts = opts_by_q.get(q.id, [])
+        correct_opt = next((o for o in opts if o.is_correct), None)
+        q_key_map[q.id] = {
+            "correct_option_id": correct_opt.id if correct_opt else None,
+            "marks": q.marks,
+            "section_id": q.section_id,
+            "source_number": q.source_number,
+            "stem": q.stem,
+            "options": {o.id: {"label": o.label, "text": o.text} for o in opts}
+        }
+
+    sec_map = {s.id: s.name for s in sections}
+    ans_map = {a.question_id: a.option_id for a in answers}
+
+    grade_res = grade_attempt(ans_map, q_key_map, sec_map, negative_marking=assessment.negative_marking)
+
+    attempt.score = grade_res["score"]
+    attempt.percentage = grade_res["percentage"]
+    attempt.band = grade_res["band"]
+    attempt.section_scores = grade_res["section_scores"]
+
+    db.add(AuditLog(
+        actor=actor,
+        action=action,
+        entity="attempt",
+        detail={"attempt_id": attempt.id, "score": attempt.score, "band": attempt.band}
+    ))
+
+    # Queue Google Sheet rows inside a nested savepoint so 1 single atomic commit finalizes everything
+    try:
+        with db.begin_nested():
+            sync_submission_to_google_sheet(attempt, db, defer_external_write=True, auto_commit=False)
+    except Exception:
+        pass
+
     db.commit()
 
+    return questions, all_opts, answers
+
+
 def auto_submit_if_expired(attempt: Attempt, db: Session) -> bool:
-    """Helper to automatically submit expired attempts."""
+    """Helper to automatically submit expired attempts safely with row locking."""
     now = datetime.now(timezone.utc)
-    # Ensure deadline_at has timezone
-    deadline = attempt.deadline_at
-    if deadline.tzinfo is None:
-        deadline = deadline.replace(tzinfo=timezone.utc)
+    deadline = _as_utc(attempt.deadline_at)
 
-    if now >= deadline and attempt.status == "IN_PROGRESS":
-        # Auto-submit
-        attempt.status = "AUTO_SUBMITTED"
-        attempt.submitted_at = now
-
-        # Compute grade
-        assessment = attempt.assessment
-        questions = db.query(Question).filter_by(assessment_id=assessment.id).all()
-        sections = db.query(Section).filter_by(assessment_id=assessment.id).all()
-        answers = db.query(Answer).filter_by(attempt_id=attempt.id).all()
-
-        q_key_map = {}
-        for q in questions:
-            opts = db.query(Option).filter_by(question_id=q.id).all()
-            correct_opt = next((o for o in opts if o.is_correct), None)
-            q_key_map[q.id] = {
-                "correct_option_id": correct_opt.id if correct_opt else None,
-                "marks": q.marks,
-                "section_id": q.section_id,
-                "source_number": q.source_number,
-                "stem": q.stem,
-                "options": {o.id: {"label": o.label, "text": o.text} for o in opts}
-            }
-
-        sec_map = {s.id: s.name for s in sections}
-        ans_map = {a.question_id: a.option_id for a in answers}
-
-        grade_res = grade_attempt(ans_map, q_key_map, sec_map, negative_marking=assessment.negative_marking)
-
-        attempt.score = grade_res["score"]
-        attempt.percentage = grade_res["percentage"]
-        attempt.band = grade_res["band"]
-        attempt.section_scores = grade_res["section_scores"]
-
-        db.add(AuditLog(
-            actor="SYSTEM_AUTO_SUBMIT",
-            action="AUTO_SUBMIT",
-            entity="attempt",
-            detail={"attempt_id": attempt.id, "score": attempt.score, "band": attempt.band}
-        ))
-        db.commit()
-        sync_submission_to_google_sheet(attempt, db)
+    if deadline and now >= deadline and attempt.status == "IN_PROGRESS":
+        locked_attempt = db.query(Attempt).filter_by(id=attempt.id).with_for_update().first()
+        if not locked_attempt or locked_attempt.status != "IN_PROGRESS":
+            return True
+        _grade_and_finalize_attempt(
+            locked_attempt, db, new_status="AUTO_SUBMITTED", actor="SYSTEM_AUTO_SUBMIT", action="AUTO_SUBMIT"
+        )
+        db.refresh(attempt)
         return True
     return False
 
@@ -284,9 +372,7 @@ def get_status(
     auto_submit_if_expired(attempt, db)
 
     now = datetime.now(timezone.utc)
-    deadline = attempt.deadline_at
-    if deadline.tzinfo is None:
-        deadline = deadline.replace(tzinfo=timezone.utc)
+    deadline = _as_utc(attempt.deadline_at)
 
     remaining = max(0, int((deadline - now).total_seconds())) if attempt.status == "IN_PROGRESS" else 0
 
@@ -298,26 +384,17 @@ def get_status(
     wrg_cnt = None
     unans_cnt = None
     time_fmt = None
+    total_marks = attempt.assessment.total_marks if attempt.assessment else settings.TOTAL_MARKS
 
     if is_submitted and attempt.assessment_id:
         result_str = "PASS" if (attempt.score or 0) >= settings.PASS_MARKS else "FAIL"
-        if attempt.started_at and attempt.submitted_at:
-            s_at = attempt.started_at.replace(tzinfo=timezone.utc) if attempt.started_at.tzinfo is None else attempt.started_at
-            sub_at = attempt.submitted_at.replace(tzinfo=timezone.utc) if attempt.submitted_at.tzinfo is None else attempt.submitted_at
-            total_sec = max(0, int((sub_at - s_at).total_seconds()))
-            mm = total_sec // 60
-            ss = total_sec % 60
-            time_fmt = f"{mm:02d}:{ss:02d}"
+        time_fmt = _format_duration(attempt.started_at, attempt.submitted_at)
 
         all_q = db.query(Question).filter_by(assessment_id=attempt.assessment_id).all()
         all_ans = db.query(Answer).filter_by(attempt_id=attempt.id).all()
-        all_opts = db.query(Option).filter(Option.question_id.in_([q.id for q in all_q])).all()
-        correct_opts = {o.question_id: o.id for o in all_opts if o.is_correct}
-        ans_by_q = {a.question_id: a.option_id for a in all_ans}
-
-        corr_cnt = sum(1 for q in all_q if ans_by_q.get(q.id) and ans_by_q.get(q.id) == correct_opts.get(q.id))
-        unans_cnt = sum(1 for q in all_q if not ans_by_q.get(q.id))
-        wrg_cnt = len(all_q) - corr_cnt - unans_cnt
+        q_ids = [q.id for q in all_q]
+        all_opts = db.query(Option).filter(Option.question_id.in_(q_ids)).all() if q_ids else []
+        corr_cnt, wrg_cnt, unans_cnt = _compute_question_counts(all_q, all_opts, all_ans)
 
     return CandidateStatusResponse(
         employee_code=attempt.employee_code,
@@ -330,7 +407,8 @@ def get_status(
         warning_count=attempt.warning_count,
         show_score=show_score,
         score=attempt.score if show_score else None,
-        percentage=attempt.percentage if show_score else None,
+        total_marks=total_marks if show_score else None,
+        percentage=float(attempt.percentage) if (show_score and attempt.percentage is not None) else None,
         band=attempt.band if show_score else None,
         result=result_str,
         correct_count=corr_cnt,
@@ -541,133 +619,93 @@ def submit_exam(
     db: Session = Depends(get_db)
 ):
     attempt = resolve_candidate_attempt(current_user, db, auto_create=True)
+    # Lock only this single candidate's Attempt row so concurrent/double submits serialize cleanly
+    # while different users submit in full parallel with zero lock contention.
+    attempt = db.query(Attempt).filter_by(id=attempt.id).with_for_update().first()
 
     now = datetime.now(timezone.utc)
+    total_marks = attempt.assessment.total_marks if attempt.assessment else settings.TOTAL_MARKS
 
-    # If candidate's client sent all answered questions in submit body, flush them to DB
-    if req and req.answers:
-        for q_id_str, opt_id in req.answers.items():
-            try:
-                q_id = int(q_id_str)
-                existing_ans = db.query(Answer).filter_by(attempt_id=attempt.id, question_id=q_id).first()
-                if existing_ans:
-                    if opt_id is not None:
+    if attempt.status != "IN_PROGRESS":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Assessment is already {attempt.status}."
+        )
+
+    # Flush any final answers sent in submit body using 1 batched query instead of N queries
+    if req and (req.answers or req.text_answers):
+        valid_qids = {
+            q_id for (q_id,) in db.query(Question.id).filter_by(assessment_id=attempt.assessment_id).all()
+        }
+        existing_by_qid = {
+            a.question_id: a for a in db.query(Answer).filter_by(attempt_id=attempt.id).all()
+        }
+
+        if req.answers:
+            for q_id_str, opt_id in req.answers.items():
+                try:
+                    q_id = int(q_id_str)
+                    if q_id not in valid_qids or opt_id is None:
+                        continue
+                    existing_ans = existing_by_qid.get(q_id)
+                    if existing_ans:
                         existing_ans.option_id = opt_id
                         existing_ans.answered_at = now
-                else:
-                    if opt_id is not None:
-                        db.add(Answer(
+                    else:
+                        new_ans = Answer(
                             attempt_id=attempt.id,
                             question_id=q_id,
                             option_id=opt_id,
                             flagged=False,
                             answered_at=now
-                        ))
-            except (ValueError, TypeError):
-                continue
+                        )
+                        db.add(new_ans)
+                        existing_by_qid[q_id] = new_ans
+                except (ValueError, TypeError):
+                    continue
 
-    if req and req.text_answers:
-        for q_id_str, txt in req.text_answers.items():
-            try:
-                q_id = int(q_id_str)
-                existing_ans = db.query(Answer).filter_by(attempt_id=attempt.id, question_id=q_id).first()
-                if existing_ans:
-                    if txt is not None:
+        if req.text_answers:
+            for q_id_str, txt in req.text_answers.items():
+                try:
+                    q_id = int(q_id_str)
+                    if q_id not in valid_qids or txt is None:
+                        continue
+                    existing_ans = existing_by_qid.get(q_id)
+                    if existing_ans:
                         existing_ans.text_answer = txt
                         existing_ans.answered_at = now
-                else:
-                    if txt is not None:
-                        db.add(Answer(
+                    else:
+                        new_ans = Answer(
                             attempt_id=attempt.id,
                             question_id=q_id,
                             text_answer=txt,
                             flagged=False,
                             answered_at=now
-                        ))
-            except (ValueError, TypeError):
-                continue
-        db.commit()
+                        )
+                        db.add(new_ans)
+                        existing_by_qid[q_id] = new_ans
+                except (ValueError, TypeError):
+                    continue
 
-    if attempt.status != "IN_PROGRESS":
-        is_pass = (attempt.score is not None and attempt.score >= 35)
-        return SubmitResponse(
-            status="success",
-            submitted_at=attempt.submitted_at or now,
-            message="Assessment already submitted successfully.",
-            show_score=True,
-            score=attempt.score,
-            percentage=float(attempt.percentage) if attempt.percentage is not None else None,
-            band=attempt.band,
-            result="PASS" if is_pass else "FAIL",
-            correct_count=None,
-            wrong_count=None,
-            unanswered_count=None,
-            time_taken_formatted=None
-        )
+        db.flush()
 
-    attempt.status = "SUBMITTED"
-    attempt.submitted_at = now
-
-    # Grade attempt
-    assessment = attempt.assessment
-    questions = db.query(Question).filter_by(assessment_id=assessment.id).all()
-    sections = db.query(Section).filter_by(assessment_id=assessment.id).all()
-    answers = db.query(Answer).filter_by(attempt_id=attempt.id).all()
-
-    q_key_map = {}
-    for q in questions:
-        opts = db.query(Option).filter_by(question_id=q.id).all()
-        correct_opt = next((o for o in opts if o.is_correct), None)
-        q_key_map[q.id] = {
-            "correct_option_id": correct_opt.id if correct_opt else None,
-            "marks": q.marks,
-            "section_id": q.section_id,
-            "source_number": q.source_number,
-            "stem": q.stem,
-            "options": {o.id: {"label": o.label, "text": o.text} for o in opts}
-        }
-
-    sec_map = {s.id: s.name for s in sections}
-    ans_map = {a.question_id: a.option_id for a in answers}
-
-    grade_res = grade_attempt(ans_map, q_key_map, sec_map, negative_marking=assessment.negative_marking)
-
-    attempt.score = grade_res["score"]
-    attempt.percentage = grade_res["percentage"]
-    attempt.band = grade_res["band"]
-    attempt.section_scores = grade_res["section_scores"]
-
-    db.add(AuditLog(
-        actor=attempt.employee_code,
-        action="CANDIDATE_SUBMIT",
-        entity="attempt",
-        detail={"attempt_id": attempt.id, "score": attempt.score, "band": attempt.band}
-    ))
-    db.commit()
-    sync_submission_to_google_sheet(attempt, db)
+    questions, all_opts, answers = _grade_and_finalize_attempt(
+        attempt, db, new_status="SUBMITTED", actor=attempt.employee_code, action="CANDIDATE_SUBMIT"
+    )
 
     result_str = "PASS" if (attempt.score or 0) >= settings.PASS_MARKS else "FAIL"
-    corr_cnt = sum(1 for q in questions if ans_map.get(q.id) and ans_map.get(q.id) == q_key_map.get(q.id, {}).get("correct_option_id"))
-    unans_cnt = sum(1 for q in questions if not ans_map.get(q.id))
-    wrg_cnt = len(questions) - corr_cnt - unans_cnt
-
-    time_fmt = None
-    if attempt.started_at and attempt.submitted_at:
-        s_at = attempt.started_at.replace(tzinfo=timezone.utc) if attempt.started_at.tzinfo is None else attempt.started_at
-        sub_at = attempt.submitted_at.replace(tzinfo=timezone.utc) if attempt.submitted_at.tzinfo is None else attempt.submitted_at
-        total_sec = max(0, int((sub_at - s_at).total_seconds()))
-        time_fmt = f"{total_sec // 60:02d}:{total_sec % 60:02d}"
-
-    show_score = True
+    corr_cnt, wrg_cnt, unans_cnt = _compute_question_counts(questions, all_opts, answers)
+    time_fmt = _format_duration(attempt.started_at, attempt.submitted_at)
 
     return SubmitResponse(
         status="SUBMITTED",
         submitted_at=attempt.submitted_at,
         message="Your assessment has been submitted successfully.",
-        show_score=show_score,
-        score=attempt.score if show_score else None,
-        percentage=attempt.percentage if show_score else None,
-        band=attempt.band if show_score else None,
+        show_score=True,
+        score=attempt.score,
+        total_marks=total_marks,
+        percentage=float(attempt.percentage) if attempt.percentage is not None else None,
+        band=attempt.band,
         result=result_str,
         correct_count=corr_cnt,
         wrong_count=wrg_cnt,

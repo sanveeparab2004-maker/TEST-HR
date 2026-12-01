@@ -70,10 +70,10 @@ export const SubmissionSuccessPage: React.FC<SubmissionSuccessPageProps> = ({
             <div className="p-4 bg-slate-50 rounded-xl border border-slate-100">
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Score</p>
               <p className="text-4xl font-extrabold text-slate-900 font-mono mt-1">
-                {status.score} <span className="text-xl text-slate-400 font-normal">/ 100</span>
+                {status.score} <span className="text-xl text-slate-400 font-normal">/ {status.totalMarks ?? 100}</span>
               </p>
               <p className="text-[11px] text-slate-500 mt-1">
-                Pass Mark: 35 / 100 | Percentage: {status.percentage ?? status.score}%
+                Pass Mark: 35 / {status.totalMarks ?? 100} | Percentage: {status.percentage ?? status.score}%
               </p>
             </div>
 

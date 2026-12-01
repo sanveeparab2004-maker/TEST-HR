@@ -51,15 +51,30 @@ def get_monitored_candidates(
     db: Session = Depends(get_db)
 ):
     """Returns candidate list for live monitoring wall across ALL assessment tracks."""
+    from sqlalchemy import func
+    from backend.app.api.proctor import _last_heartbeats
+
     attempts = db.query(Attempt).order_by(Attempt.id.desc()).all()
     now = datetime.now(timezone.utc)
+    now_ts = time.time()
     recent_cutoff = now - timedelta(minutes=3)
 
-    # Pre-cache question count per assessment
-    assessments = db.query(Assessment).all()
-    q_counts = {}
-    for asm in assessments:
-        q_counts[asm.id] = db.query(Question).filter_by(assessment_id=asm.id).count() or 50
+    # Batch-load counts, assessments, roster departments, and last violations in 4 fast queries
+    assessments = {a.id: a for a in db.query(Assessment).all()}
+    q_counts = {
+        asm_id: cnt for asm_id, cnt in db.query(Question.assessment_id, func.count(Question.id)).group_by(Question.assessment_id).all()
+    }
+    ans_counts = {
+        att_id: cnt for att_id, cnt in db.query(Answer.attempt_id, func.count(Answer.question_id)).filter(
+            (Answer.option_id.isnot(None)) | ((Answer.text_answer.isnot(None)) & (Answer.text_answer != ""))
+        ).group_by(Answer.attempt_id).all()
+    }
+    last_viols = {
+        att_id: max_at for att_id, max_at in db.query(Violation.attempt_id, func.max(Violation.at)).group_by(Violation.attempt_id).all()
+    }
+    roster_depts = {
+        code: dept for code, dept in db.query(Roster.employee_code, Roster.department).all()
+    }
 
     tiles = []
     for att in attempts:
@@ -68,45 +83,33 @@ def get_monitored_candidates(
             deadline = deadline.replace(tzinfo=timezone.utc)
         remaining = max(0, int((deadline - now).total_seconds())) if att.status == "IN_PROGRESS" else 0
 
-        # Answered count (count MCQ or descriptive answers)
-        ans_count = db.query(Answer).filter(
-            Answer.attempt_id == att.id,
-            (Answer.option_id.isnot(None)) | (Answer.text_answer.isnot(None))
-        ).count()
-
-        # Last violation
-        last_viol = db.query(Violation).filter_by(attempt_id=att.id).order_by(Violation.at.desc()).first()
+        ans_count = ans_counts.get(att.id, 0)
+        last_viol_at = last_viols.get(att.id)
+        if last_viol_at and last_viol_at.tzinfo is None:
+            last_viol_at = last_viol_at.replace(tzinfo=timezone.utc)
 
         # Online check: WebSocket or active heartbeat
-        from backend.app.api.proctor import _last_heartbeats
-        now_ts = time.time()
         is_online = (att.id in signaling_manager.candidates) or (
             att.id in _last_heartbeats and (now_ts - _last_heartbeats[att.id] < 45)
         )
 
-        # Get latest candidate webcam snapshot frame
+        # Get latest candidate webcam snapshot frame from signaling cache (avoid polling DB binary blobs every 5s)
         snap_frame = signaling_manager.latest_snapshots.get(att.id)
-        if not snap_frame:
-            last_snap = db.query(Snapshot).join(Violation).filter(Violation.attempt_id == att.id).order_by(Snapshot.id.desc()).first()
-            if last_snap and last_snap.jpeg:
-                snap_frame = "data:image/jpeg;base64," + base64.b64encode(last_snap.jpeg).decode("ascii")
 
         # Compute status ring color
         if att.status != "IN_PROGRESS":
             ring = "grey"
         elif att.warning_count >= 4 or not is_online:
             ring = "red"
-        elif last_viol and last_viol.at.replace(tzinfo=timezone.utc) >= recent_cutoff:
+        elif last_viol_at and last_viol_at >= recent_cutoff:
             ring = "amber"
         else:
             ring = "green"
 
-        total_q = q_counts.get(att.assessment_id, 50)
-
-        # Department identification
-        roster_entry = db.query(Roster).filter_by(employee_code=att.employee_code).first()
-        dept_name = (roster_entry.department if roster_entry and roster_entry.department else None) or (
-            (att.assessment.settings or {}).get("department") if att.assessment else "HR"
+        total_q = q_counts.get(att.assessment_id, 50) or 50
+        asm_obj = assessments.get(att.assessment_id)
+        dept_name = roster_depts.get(att.employee_code) or (
+            (asm_obj.settings or {}).get("department") if asm_obj else "HR"
         ) or "HR"
 
         tiles.append(MonitorCandidateTile(
@@ -125,7 +128,7 @@ def get_monitored_candidates(
             restart_count=att.restart_count or 0,
             status_ring=ring,
             is_online=is_online,
-            last_violation_at=last_viol.at if last_viol else None,
+            last_violation_at=last_viol_at,
             snapshot_frame=snap_frame
         ))
 

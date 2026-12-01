@@ -62,6 +62,7 @@ export class ProctorEngine {
     if (this.faceAnalysisInterval) clearInterval(this.faceAnalysisInterval);
     if (this.snapshotFallbackInterval) clearInterval(this.snapshotFallbackInterval);
     if (this.windowBlurTimer) clearTimeout(this.windowBlurTimer);
+    if (this.wsReconnectTimeout) clearTimeout(this.wsReconnectTimeout);
 
     if (this.ws) {
       this.ws.close();
@@ -78,7 +79,11 @@ export class ProctorEngine {
     }
   }
 
+  private wsReconnectTimeout: any = null;
+  private multipleTabsBlocked = false;
+
   private connectSignaling() {
+    if (!this.isRunning || this.multipleTabsBlocked) return;
     const token = localStorage.getItem("assess_token");
     if (!token) return;
 
@@ -88,10 +93,22 @@ export class ProctorEngine {
     try {
       this.ws = new WebSocket(wsUrl);
 
+      this.ws.onopen = () => {
+        // Immediately push an initial camera frame so E-2606026 sees candidate live on entry
+        const frame = this.captureSnapshot();
+        if (frame && this.ws && this.ws.readyState === WebSocket.OPEN) {
+          this.ws.send(JSON.stringify({ type: "candidate_snapshot", frame }));
+        }
+      };
+
       this.ws.onmessage = async (event) => {
         try {
           const msg = JSON.parse(event.data);
 
+          if (msg.type === "error" && msg.code === "MULTIPLE_TABS_BLOCKED") {
+            this.multipleTabsBlocked = true;
+            return;
+          }
           if (msg.type === "proctor_message" && this.callbacks.onProctorMessage) {
             this.callbacks.onProctorMessage(msg.message, msg.sender || "Proctor");
           } else if (msg.type === "webrtc_offer") {
@@ -100,6 +117,21 @@ export class ProctorEngine {
           } else if (msg.type === "webrtc_candidate" && this.peerConnection) {
             await this.peerConnection.addIceCandidate(new RTCIceCandidate(msg.candidate));
           }
+        } catch {}
+      };
+
+      this.ws.onclose = () => {
+        if (this.isRunning && !this.multipleTabsBlocked) {
+          if (this.wsReconnectTimeout) clearTimeout(this.wsReconnectTimeout);
+          this.wsReconnectTimeout = setTimeout(() => {
+            this.connectSignaling();
+          }, 4000 + Math.random() * 2000);
+        }
+      };
+
+      this.ws.onerror = () => {
+        try {
+          this.ws?.close();
         } catch {}
       };
 

@@ -75,6 +75,7 @@ class CandidateStatusResponse(BaseModel):
     warning_count: int
     show_score: bool = False
     score: Optional[int] = None
+    total_marks: Optional[int] = None
     percentage: Optional[float] = None
     band: Optional[str] = None
     result: Optional[str] = None
@@ -95,6 +96,7 @@ class SubmitResponse(BaseModel):
     message: str
     show_score: bool
     score: Optional[int] = None
+    total_marks: Optional[int] = None
     percentage: Optional[float] = None
     band: Optional[str] = None
     result: Optional[str] = None

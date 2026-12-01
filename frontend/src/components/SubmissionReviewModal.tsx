@@ -10,6 +10,7 @@ interface SubmissionReviewModalProps {
   flaggedCount: number;
   remainingSeconds: number;
   loading: boolean;
+  errorMessage?: string | null;
 }
 
 export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({
@@ -21,6 +22,7 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({
   flaggedCount,
   remainingSeconds,
   loading,
+  errorMessage,
 }) => {
   const [declared, setDeclared] = useState(true);
 
@@ -107,6 +109,13 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({
               </span>
             </label>
           </div>
+
+          {errorMessage && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
         </div>
 
         {/* Footer */}

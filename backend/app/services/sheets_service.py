@@ -354,7 +354,7 @@ def ensure_sheet_tabs_and_headers(sheet_id: Optional[str] = None) -> bool:
         return False
 
 
-def append_rows_idempotent(tab_name: str, rows: List[List[Any]], sheet_id: Optional[str] = None) -> bool:
+def append_rows_idempotent(tab_name: str, rows: List[List[Any]], sheet_id: Optional[str] = None, max_retries: int = 3) -> bool:
     """Appends rows to the specified tab with retry and error handling."""
     if not rows:
         return True
@@ -374,7 +374,8 @@ def append_rows_idempotent(tab_name: str, rows: List[List[Any]], sheet_id: Optio
                 valueInputOption="USER_ENTERED",
                 insertDataOption="INSERT_ROWS",
                 body={"values": rows}
-            ).execute()
+            ).execute(),
+            max_retries=max_retries
         )
         return True
     except Exception as e:
@@ -382,9 +383,41 @@ def append_rows_idempotent(tab_name: str, rows: List[List[Any]], sheet_id: Optio
         raise e
 
 
-def queue_or_write_sheet(db, operation: str, idempotency_key: str, payload: Dict[str, Any], attempt_id: Optional[int] = None) -> bool:
-    """Attempt direct write to Google Sheets. If fails or service is unavailable,
-    durable record is stored in pending_sheet_writes table for background drain."""
+def _execute_sheet_operation(operation: str, payload: Dict[str, Any], max_retries: int = 2) -> bool:
+    if operation == "append_attempt":
+        return append_rows_idempotent("Attempts", [payload["row"]], max_retries=max_retries)
+    elif operation == "append_answers":
+        return append_rows_idempotent("Answers", payload["rows"], max_retries=max_retries)
+    elif operation == "append_violation":
+        return append_rows_idempotent("Violations", [payload["row"]], max_retries=max_retries)
+    elif operation == "append_restart":
+        return append_rows_idempotent("Restarts", [payload["row"]], max_retries=max_retries)
+    elif operation == "sync_all_results":
+        success = append_rows_idempotent("All Results", [payload["row"]], max_retries=max_retries)
+        dept = payload.get("department")
+        if dept:
+            append_rows_idempotent(f"Dept - {dept.upper()}", [payload["row"]], max_retries=max_retries)
+        return success
+    elif operation == "sync_question_bank":
+        return append_rows_idempotent("Question Bank", payload["rows"], max_retries=max_retries)
+    return False
+
+
+def queue_or_write_sheet(
+    db,
+    operation: str,
+    idempotency_key: str,
+    payload: Dict[str, Any],
+    attempt_id: Optional[int] = None,
+    defer_external_write: bool = False,
+    auto_commit: bool = True
+) -> bool:
+    """Enqueue or execute a Google Sheet write idempotently.
+
+    When defer_external_write=True, records the write durably in pending_sheet_writes
+    without blocking the HTTP request thread on external Google API rate limits.
+    """
+    from sqlalchemy.exc import IntegrityError
     from backend.app.models.models import PendingSheetWrite
 
     existing = db.query(PendingSheetWrite).filter_by(idempotency_key=idempotency_key).first()
@@ -393,55 +426,53 @@ def queue_or_write_sheet(db, operation: str, idempotency_key: str, payload: Dict
 
     success = False
     last_error = None
-    try:
-        if operation == "append_attempt":
-            success = append_rows_idempotent("Attempts", [payload["row"]])
-        elif operation == "append_answers":
-            success = append_rows_idempotent("Answers", payload["rows"])
-        elif operation == "append_violation":
-            success = append_rows_idempotent("Violations", [payload["row"]])
-        elif operation == "append_restart":
-            success = append_rows_idempotent("Restarts", [payload["row"]])
-        elif operation == "sync_all_results":
-            success = append_rows_idempotent("All Results", [payload["row"]])
-            dept = payload.get("department")
-            if dept:
-                append_rows_idempotent(f"Dept - {dept.upper()}", [payload["row"]])
-        elif operation == "sync_question_bank":
-            success = append_rows_idempotent("Question Bank", payload["rows"])
-    except Exception as e:
-        success = False
-        last_error = str(e)
-        logger.warning(f"Live sheet write '{operation}' failed ({e}). Queuing to pending_sheet_writes.")
+
+    if not defer_external_write:
+        try:
+            success = _execute_sheet_operation(operation, payload, max_retries=2)
+        except Exception as e:
+            success = False
+            last_error = str(e)
+            logger.warning(f"Live sheet write '{operation}' failed ({e}). Queuing to pending_sheet_writes.")
 
     status = "COMPLETED" if success else "PENDING"
+    now_utc = datetime.now(timezone.utc)
 
     if existing:
         existing.status = status
-        existing.retries = existing.retries + 1 if not success else existing.retries
+        existing.payload = payload
+        if not defer_external_write:
+            existing.retries = existing.retries + 1 if not success else existing.retries
         existing.last_error = last_error
-        existing.updated_at = datetime.now(timezone.utc)
+        existing.updated_at = now_utc
     else:
         pending_record = PendingSheetWrite(
             attempt_id=attempt_id,
             operation=operation,
             idempotency_key=idempotency_key,
             payload=payload,
-            retries=0 if success else 1,
-            max_retries=10,
+            retries=0 if (success or defer_external_write) else 1,
+            max_retries=15,
             status=status,
             last_error=last_error,
-            created_at=datetime.now(timezone.utc),
-            updated_at=datetime.now(timezone.utc)
+            created_at=now_utc,
+            updated_at=now_utc
         )
-        db.add(pending_record)
+        try:
+            with db.begin_nested():
+                db.add(pending_record)
+                db.flush()
+        except IntegrityError:
+            # Concurrent duplicate submit safely handled by idempotency key constraint
+            pass
 
-    db.commit()
+    if auto_commit:
+        db.commit()
     return success
 
 
-def process_pending_sheet_writes(db, limit: int = 50) -> int:
-    """Drain pending writes in background."""
+def process_pending_sheet_writes(db, limit: int = 20) -> int:
+    """Drain pending writes in background with rate-limit pacing."""
     from backend.app.models.models import PendingSheetWrite
 
     pending_items = db.query(PendingSheetWrite).filter(
@@ -449,28 +480,14 @@ def process_pending_sheet_writes(db, limit: int = 50) -> int:
         PendingSheetWrite.retries < PendingSheetWrite.max_retries
     ).order_by(PendingSheetWrite.id.asc()).limit(limit).all()
 
+    if not pending_items:
+        return 0
+
+    has_live_service = bool(get_sheets_service() and settings.GOOGLE_SHEET_ID)
     processed = 0
     for item in pending_items:
         try:
-            payload = item.payload
-            op = item.operation
-            success = False
-            if op == "append_attempt":
-                success = append_rows_idempotent("Attempts", [payload["row"]])
-            elif op == "append_answers":
-                success = append_rows_idempotent("Answers", payload["rows"])
-            elif op == "append_violation":
-                success = append_rows_idempotent("Violations", [payload["row"]])
-            elif op == "append_restart":
-                success = append_rows_idempotent("Restarts", [payload["row"]])
-            elif op == "sync_all_results":
-                success = append_rows_idempotent("All Results", [payload["row"]])
-                dept = payload.get("department")
-                if dept:
-                    append_rows_idempotent(f"Dept - {dept.upper()}", [payload["row"]])
-            elif op == "sync_question_bank":
-                success = append_rows_idempotent("Question Bank", payload["rows"])
-
+            success = _execute_sheet_operation(item.operation, item.payload, max_retries=2)
             if success:
                 item.status = "COMPLETED"
                 item.last_error = None
@@ -479,12 +496,23 @@ def process_pending_sheet_writes(db, limit: int = 50) -> int:
                 item.retries += 1
                 item.last_error = "Write failed without exception"
         except Exception as e:
+            err_str = str(e)
             item.retries += 1
-            item.last_error = str(e)
+            item.last_error = err_str
             if item.retries >= item.max_retries:
                 item.status = "FAILED"
+            item.updated_at = datetime.now(timezone.utc)
+            db.commit()
+            # If Google Sheets rate limit (429 / Quota exceeded) hit, pause draining until next cycle
+            if "429" in err_str or "Quota" in err_str or "Rate Limit" in err_str:
+                logger.warning("Google Sheets quota reached during background drain; deferring remaining writes.")
+                break
+            continue
 
         item.updated_at = datetime.now(timezone.utc)
         db.commit()
+        if has_live_service:
+            # Pace writes safely under 60 writes/min Google Sheets API quota
+            time.sleep(1.1)
 
     return processed

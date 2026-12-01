@@ -18,9 +18,11 @@ class Settings(BaseSettings):
         "sqlite:///./assess_local.db"
     )
 
-    # Free tier DB Pool tuning
-    DB_POOL_SIZE: int = 5
-    DB_MAX_OVERFLOW: int = 5
+    # DB Pool tuning for concurrent users
+    DB_POOL_SIZE: int = int(os.getenv("DB_POOL_SIZE", "15"))
+    DB_MAX_OVERFLOW: int = int(os.getenv("DB_MAX_OVERFLOW", "25"))
+    DB_POOL_TIMEOUT: int = int(os.getenv("DB_POOL_TIMEOUT", "15"))
+    DB_POOL_RECYCLE: int = int(os.getenv("DB_POOL_RECYCLE", "240"))
     DB_POOL_PRE_PING: bool = True
 
     # Assessment defaults

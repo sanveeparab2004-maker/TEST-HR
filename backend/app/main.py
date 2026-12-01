@@ -41,24 +41,29 @@ async def lifespan(app: FastAPI):
             import_claim_assessment()
         except Exception as e:
             print("[Lifespan] Claim assessment notice:", e)
-        # Initialize Google Sheet structure & formatting safely
-        try:
-            from backend.app.services.sheets_service import ensure_sheet_tabs_and_headers
-            ensure_sheet_tabs_and_headers()
-        except Exception:
-            pass
+        # Initialize Google Sheet structure in background so startup never blocks on Sheets quota
+        async def init_sheets_bg():
+            try:
+                from backend.app.services.sheets_service import ensure_sheet_tabs_and_headers
+                await asyncio.to_thread(ensure_sheet_tabs_and_headers)
+            except Exception:
+                pass
+        asyncio.create_task(init_sheets_bg())
 
-    # Background task to drain pending sheet writes every 30 seconds
+    # Background task to drain pending sheet writes safely in a worker thread
+    def _drain_pending_sync():
+        from backend.app.core.database import SessionLocal
+        from backend.app.services.sheets_service import process_pending_sheet_writes
+        with SessionLocal() as session:
+            process_pending_sheet_writes(session, limit=20)
+
     async def sheet_drain_loop():
         while True:
             try:
-                from backend.app.core.database import SessionLocal
-                from backend.app.services.sheets_service import process_pending_sheet_writes
-                with SessionLocal() as session:
-                    process_pending_sheet_writes(session)
+                await asyncio.to_thread(_drain_pending_sync)
             except Exception:
                 pass
-            await asyncio.sleep(30)
+            await asyncio.sleep(10)
 
     drain_task = asyncio.create_task(sheet_drain_loop())
     yield

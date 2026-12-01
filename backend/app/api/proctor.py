@@ -87,16 +87,21 @@ def report_violation(
             attempt.restart_count += 1
             attempt.warning_count = 0  # reset current run counter
 
-            # 1. Reset timer to fresh 60 minutes
+            # 1. Reset timer to full assessment duration
+            duration_mins = attempt.assessment.duration_minutes if attempt.assessment else settings.EXAM_DURATION_MINUTES
             attempt.started_at = now
-            attempt.deadline_at = now + timedelta(minutes=settings.EXAM_DURATION_MINUTES)
+            attempt.deadline_at = now + timedelta(minutes=duration_mins)
 
             # 2. Preserve candidate saved answers (Never delete candidate work)
             # Answers are safely retained in DB mapped to question_id to prevent candidate data loss
 
-            # 3. Reshuffle questions and options to a brand new distinct order
+            # 3. Reshuffle questions and options to a brand new distinct order (batch-loaded)
             questions = db.query(Question).filter_by(assessment_id=attempt.assessment_id).all()
-            options_by_q = {q.id: db.query(Option).filter_by(question_id=q.id).all() for q in questions}
+            q_ids = [q.id for q in questions]
+            all_opts = db.query(Option).filter(Option.question_id.in_(q_ids)).all() if q_ids else []
+            options_by_q = {q.id: [] for q in questions}
+            for o in all_opts:
+                options_by_q.setdefault(o.question_id, []).append(o)
             old_order = list(attempt.question_order or [])
             new_q_ids, new_opt_order = generate_attempt_shuffle(questions, options_by_q)
             for _ in range(5):
@@ -119,14 +124,19 @@ def report_violation(
             )
             db.add(restart_record)
 
-            # 5. Queue Sheet writes
-            queue_or_write_sheet(
-                db=db,
-                operation="append_restart",
-                idempotency_key=f"restart_{attempt.id}_{attempt.restart_count}",
-                payload={"row": [now.isoformat(), attempt.id, attempt.employee_code, restart_record.reason, attempt.restart_count]},
-                attempt_id=attempt.id
-            )
+            # 5. Queue Sheet writes (non-blocking)
+            try:
+                queue_or_write_sheet(
+                    db=db,
+                    operation="append_restart",
+                    idempotency_key=f"restart_{attempt.id}_{attempt.restart_count}",
+                    payload={"row": [now.isoformat(), attempt.id, attempt.employee_code, restart_record.reason, attempt.restart_count]},
+                    attempt_id=attempt.id,
+                    defer_external_write=True,
+                    auto_commit=False
+                )
+            except Exception:
+                pass
 
     # Create violation row
     violation = Violation(
@@ -175,14 +185,18 @@ def report_violation(
 
     db.commit()
 
-    # Sync violation to Google Sheet
-    queue_or_write_sheet(
-        db=db,
-        operation="append_violation",
-        idempotency_key=f"violation_{attempt.id}_{violation.id}",
-        payload={"row": [now.isoformat(), attempt.id, attempt.employee_code, violation.kind, warn_num or "", action]},
-        attempt_id=attempt.id
-    )
+    # Queue violation sync to Google Sheet (non-blocking)
+    try:
+        queue_or_write_sheet(
+            db=db,
+            operation="append_violation",
+            idempotency_key=f"violation_{attempt.id}_{violation.id}",
+            payload={"row": [now.isoformat(), attempt.id, attempt.employee_code, violation.kind, warn_num or "", action]},
+            attempt_id=attempt.id,
+            defer_external_write=True
+        )
+    except Exception:
+        db.rollback()
 
     # Real-time alert push to active monitors
     try:
