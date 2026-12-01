@@ -286,7 +286,10 @@ def login(
             db.commit()
 
         # Check if question bank has changed/upgraded for this assessment
-        current_qs = db.query(Question).filter_by(assessment_id=assessment.id).all()
+        current_qs = db.query(Question).filter(
+            Question.assessment_id == assessment.id,
+            (Question.department != "HR_ARCHIVED") | (Question.department == None)
+        ).all()
         if len(attempt.question_order or []) != len(current_qs):
             options_by_q = {q.id: db.query(Option).filter_by(question_id=q.id).order_by(Option.label).all() for q in current_qs}
             ordered_q_ids, option_order = generate_attempt_shuffle(current_qs, options_by_q)
@@ -301,7 +304,10 @@ def login(
         device_token_to_return = raw_device_token
 
         # Cryptographically secure per-attempt Fisher-Yates shuffle
-        questions = db.query(Question).filter_by(assessment_id=assessment.id).all()
+        questions = db.query(Question).filter(
+            Question.assessment_id == assessment.id,
+            (Question.department != "HR_ARCHIVED") | (Question.department == None)
+        ).all()
         options_by_q = {q.id: db.query(Option).filter_by(question_id=q.id).order_by(Option.label).all() for q in questions}
         ordered_q_ids, option_order = generate_attempt_shuffle(questions, options_by_q)
 

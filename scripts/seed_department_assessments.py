@@ -12,10 +12,10 @@ DEPARTMENTS = [
         "code": "HR",
         "title": "CS CREATIVE SOLUTIONS – HR ASSESSMENT",
         "status": "OPEN",
-        "duration_minutes": 60,
-        "total_marks": 100,
+        "duration_minutes": 75,
+        "total_marks": 70,
         "marks_per_question": 1,
-        "description": "Talent Acquisition, People Operations & Workplace Excellence"
+        "description": "HR Competency Assessment (50 MCQs + 14 Descriptive Questions)"
     },
     {
         "code": "CLAIM",

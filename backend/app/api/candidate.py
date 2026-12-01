@@ -471,7 +471,10 @@ def get_exam(
     sections = db.query(Section).filter_by(assessment_id=assessment.id).order_by(Section.sort_order).all()
     sec_map = {s.id: s.name for s in sections}
 
-    raw_questions = db.query(Question).filter_by(assessment_id=assessment.id).all()
+    raw_questions = db.query(Question).filter(
+        Question.assessment_id == assessment.id,
+        (Question.department != "HR_ARCHIVED") | (Question.department == None)
+    ).all()
     q_dict = {q.id: q for q in raw_questions}
 
     raw_options = db.query(Option).filter(Option.question_id.in_([q.id for q in raw_questions])).all()

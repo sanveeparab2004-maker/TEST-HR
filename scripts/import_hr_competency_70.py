@@ -165,27 +165,36 @@ def import_hr_competency_assessment(db=None):
         db = SessionLocal()
 
     try:
-        existing_hr_count = db.query(Question).filter(Question.department == "HR").count()
-        if existing_hr_count == 64:
-            return
-        # Find or create HR Assessment
-        assessment = db.query(Assessment).first()
+        # Find or create HR Assessment specifically (not just .first(), which might be CLAIM or another track!)
+        assessment = db.query(Assessment).filter(Assessment.title.ilike("%HR%")).first()
         if not assessment:
             assessment = Assessment(
-                title="CS Creative Solutions — HR Competency Assessment",
+                title="CS CREATIVE SOLUTIONS – HR ASSESSMENT",
                 duration_minutes=75,
                 total_marks=70,
                 marks_per_question=1,
                 status="OPEN",
+                settings={"department": "HR"},
             )
             db.add(assessment)
             db.flush()
         else:
-            assessment.title = "CS Creative Solutions — HR Competency Assessment"
+            assessment.title = "CS CREATIVE SOLUTIONS – HR ASSESSMENT"
             assessment.duration_minutes = 75
             assessment.total_marks = 70
             assessment.marks_per_question = 1
             assessment.status = "OPEN"
+            settings_dict = dict(assessment.settings or {})
+            settings_dict["department"] = "HR"
+            assessment.settings = settings_dict
+
+        existing_hr_count = db.query(Question).filter(
+            Question.assessment_id == assessment.id,
+            Question.department == "HR",
+        ).count()
+        if existing_hr_count == 64:
+            db.commit()
+            return
 
         # Archive existing HR questions so historical attempts remain intact
         db.query(Question).filter(
