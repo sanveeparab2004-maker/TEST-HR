@@ -48,7 +48,7 @@ interface AdminConsoleProps {
 }
 
 export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) => {
-  const [activeTab, setActiveTab] = useState<"monitor" | "results" | "questions" | "controls">("monitor");
+  const [activeTab, setActiveTab] = useState<"results" | "questions" | "controls">("results");
   const [stats, setStats] = useState<AdminDashboardStats | null>(null);
   const [results, setResults] = useState<ResultRow[]>([]);
   const [questionBank, setQuestionBank] = useState<any[]>([]);
@@ -383,21 +383,6 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
       <div className="border-b border-slate-200 bg-white px-6 sm:px-8">
         <div className="flex items-center gap-6 text-xs font-semibold">
           <button
-            onClick={() => setActiveTab("monitor")}
-            className={`py-3.5 border-b-2 flex items-center gap-2 transition-all cursor-pointer ${
-              activeTab === "monitor"
-                ? "border-rose-600 text-rose-700 font-bold"
-                : "border-transparent text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            <Video className="w-4 h-4 text-rose-600" />
-            <span>Live Supervision & Camera Wall</span>
-            <span className="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-mono font-bold animate-pulse">
-              LIVE
-            </span>
-          </button>
-
-          <button
             onClick={() => setActiveTab("results")}
             className={`py-3.5 border-b-2 flex items-center gap-2 transition-all cursor-pointer ${
               activeTab === "results"
@@ -436,7 +421,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
       </div>
 
       {/* Main Content Area */}
-      {activeTab === "monitor" ? (
+      {(activeTab as string) === "monitor" ? (
         <div className="flex-1 flex flex-col">
           <MonitorWall user={user} onLogout={onLogout} isEmbedded={true} />
         </div>
