@@ -291,7 +291,11 @@ def login(
             (Question.department != "HR_ARCHIVED") | (Question.department == None)
         ).all()
         if len(attempt.question_order or []) != len(current_qs):
-            options_by_q = {q.id: db.query(Option).filter_by(question_id=q.id).order_by(Option.label).all() for q in current_qs}
+            c_q_ids = [q.id for q in current_qs]
+            all_c_opts = db.query(Option).filter(Option.question_id.in_(c_q_ids)).order_by(Option.label).all() if c_q_ids else []
+            options_by_q = {q.id: [] for q in current_qs}
+            for o in all_c_opts:
+                options_by_q[o.question_id].append(o)
             ordered_q_ids, option_order = generate_attempt_shuffle(current_qs, options_by_q)
             attempt.question_order = ordered_q_ids
             attempt.option_order = option_order
@@ -308,7 +312,11 @@ def login(
             Question.assessment_id == assessment.id,
             (Question.department != "HR_ARCHIVED") | (Question.department == None)
         ).all()
-        options_by_q = {q.id: db.query(Option).filter_by(question_id=q.id).order_by(Option.label).all() for q in questions}
+        q_ids = [q.id for q in questions]
+        all_opts = db.query(Option).filter(Option.question_id.in_(q_ids)).order_by(Option.label).all() if q_ids else []
+        options_by_q = {q.id: [] for q in questions}
+        for o in all_opts:
+            options_by_q[o.question_id].append(o)
         ordered_q_ids, option_order = generate_attempt_shuffle(questions, options_by_q)
 
         # Strict 60-minute duration backed by DB
