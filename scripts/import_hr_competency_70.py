@@ -172,17 +172,19 @@ def import_hr_competency_assessment(db=None):
         assessment = db.query(Assessment).first()
         if not assessment:
             assessment = Assessment(
-                name="CS Creative Solutions — HR Competency Assessment",
+                title="CS Creative Solutions — HR Competency Assessment",
                 duration_minutes=75,
                 total_marks=70,
+                marks_per_question=1,
                 status="OPEN",
             )
             db.add(assessment)
             db.flush()
         else:
-            assessment.name = "CS Creative Solutions — HR Competency Assessment"
+            assessment.title = "CS Creative Solutions — HR Competency Assessment"
             assessment.duration_minutes = 75
             assessment.total_marks = 70
+            assessment.marks_per_question = 1
             assessment.status = "OPEN"
 
         # Archive existing HR questions so historical attempts remain intact

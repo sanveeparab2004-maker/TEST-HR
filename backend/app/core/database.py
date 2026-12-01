@@ -182,6 +182,7 @@ def run_advisory_lock_migration():
                 command.upgrade(alembic_cfg, "head")
                 logger.info("Alembic migrations completed successfully.")
                 pg_patches = [
+                    "ALTER TABLE questions ADD COLUMN IF NOT EXISTS department VARCHAR(64) DEFAULT 'HR'",
                     "ALTER TABLE answers ADD COLUMN IF NOT EXISTS text_answer TEXT",
                     "ALTER TABLE answers ADD COLUMN IF NOT EXISTS awarded_marks NUMERIC(5, 2)",
                     "ALTER TABLE answers ADD COLUMN IF NOT EXISTS evaluator_comment TEXT",
