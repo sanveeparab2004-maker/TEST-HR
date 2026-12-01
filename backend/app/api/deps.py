@@ -75,10 +75,28 @@ def get_current_user(
     if not emp_code or not role:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload")
 
-    # Verify roster record is active
+    # Verify roster record; auto-heal open-enrollment candidates so valid signed JWTs never fail on submit
     roster_entry = db.query(Roster).filter_by(employee_code=emp_code).first()
-    if not roster_entry or not roster_entry.is_active:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User account inactive or removed")
+    if not roster_entry:
+        if role == "CANDIDATE":
+            roster_entry = Roster(
+                employee_code=emp_code,
+                full_name=full_name or emp_code,
+                department="HR",
+                role="CANDIDATE",
+                is_active=True,
+            )
+            db.add(roster_entry)
+            db.commit()
+            db.refresh(roster_entry)
+        else:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User account inactive or removed")
+    elif not roster_entry.is_active:
+        if role == "CANDIDATE":
+            roster_entry.is_active = True
+            db.commit()
+        else:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User account inactive or removed")
 
     return SessionUser(
         employee_code=emp_code,
