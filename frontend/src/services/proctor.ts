@@ -1,57 +1,44 @@
-import { api } from "./api";
-
 export interface ProctorCallbacks {
   onWarning: (tier: string, message: string, kind: string, remainingWarnings: number, warningNumber?: number) => void;
   onPostFinalNoted: (kind: string, message: string) => void;
   onRestart?: (message: string, kind: string) => void;
-  onCameraOff: (isOff: boolean) => void;
+  onCameraOff?: (isOff: boolean) => void;
   onProctorMessage?: (message: string, sender: string) => void;
 }
 
 export class ProctorEngine {
   private stream: MediaStream | null = null;
-  private videoEl: HTMLVideoElement | null = null;
-  private canvasEl: HTMLCanvasElement | null = null;
   private callbacks: ProctorCallbacks;
-
   private isRunning = false;
+  private examSessionId?: number;
+  private tabSwitchCount = 0;
+
   private heartbeatInterval: any = null;
-  private faceAnalysisInterval: any = null;
-  private snapshotFallbackInterval: any = null;
+  private healthKeepaliveInterval: any = null;
+  private localCameraCheckInterval: any = null;
   private ws: WebSocket | null = null;
-  private peerConnection: RTCPeerConnection | null = null;
-  private webrtcConnected = false;
+  private wsReconnectTimeout: any = null;
+  private multipleTabsBlocked = false;
 
   // Debounce & Cooldown trackers
   private lastViolationTime: Record<string, number> = {};
-  private lookingAwayCooldownUntil = 0;
-  private lookingAwaySecondsCount = 0;
-  private noFaceSecondsCount = 0;
   private windowBlurTimer: any = null;
+  private cameraOffSeconds = 0;
 
   constructor(callbacks: ProctorCallbacks) {
     this.callbacks = callbacks;
-    this.canvasEl = document.createElement("canvas");
-    this.canvasEl.width = 320;
-    this.canvasEl.height = 240;
   }
 
-  public start(stream: MediaStream) {
+  public start(stream?: MediaStream | null, examSessionId?: number) {
     if (this.isRunning) return;
     this.isRunning = true;
-    this.stream = stream;
-
-    // Create offscreen video element for analysis
-    this.videoEl = document.createElement("video");
-    this.videoEl.autoplay = true;
-    this.videoEl.playsInline = true;
-    this.videoEl.muted = true;
-    this.videoEl.srcObject = stream;
-    this.videoEl.play().catch(() => {});
+    this.stream = stream || null;
+    this.examSessionId = examSessionId;
 
     this.attachEventListeners();
+    this.startLocalCameraTrackCheck();
     this.startHeartbeat();
-    this.startFaceAnalysis();
+    this.startHealthKeepalive();
     this.connectSignaling();
   }
 
@@ -59,8 +46,8 @@ export class ProctorEngine {
     this.isRunning = false;
     this.detachEventListeners();
     if (this.heartbeatInterval) clearInterval(this.heartbeatInterval);
-    if (this.faceAnalysisInterval) clearInterval(this.faceAnalysisInterval);
-    if (this.snapshotFallbackInterval) clearInterval(this.snapshotFallbackInterval);
+    if (this.healthKeepaliveInterval) clearInterval(this.healthKeepaliveInterval);
+    if (this.localCameraCheckInterval) clearInterval(this.localCameraCheckInterval);
     if (this.windowBlurTimer) clearTimeout(this.windowBlurTimer);
     if (this.wsReconnectTimeout) clearTimeout(this.wsReconnectTimeout);
 
@@ -68,19 +55,32 @@ export class ProctorEngine {
       this.ws.close();
       this.ws = null;
     }
-    if (this.peerConnection) {
-      this.peerConnection.close();
-      this.peerConnection = null;
-    }
-
-    if (this.videoEl) {
-      this.videoEl.srcObject = null;
-      this.videoEl = null;
-    }
   }
 
-  private wsReconnectTimeout: any = null;
-  private multipleTabsBlocked = false;
+  private isLocalCameraLive(): boolean {
+    if (!this.stream) return true;
+    const vTrack = this.stream.getVideoTracks()[0];
+    return !!(vTrack && vTrack.readyState === "live" && !vTrack.muted && vTrack.enabled);
+  }
+
+  private startLocalCameraTrackCheck() {
+    if (!this.stream) return;
+    this.localCameraCheckInterval = setInterval(() => {
+      if (!this.isRunning) return;
+      const isLive = this.isLocalCameraLive();
+      if (!isLive) {
+        this.callbacks.onCameraOff?.(true);
+        this.cameraOffSeconds++;
+        if (this.cameraOffSeconds >= 3) {
+          this.cameraOffSeconds = 0;
+          this.reportViolation("CAMERA_OFF", { description: "Local camera track stopped, muted, or disabled" });
+        }
+      } else {
+        this.cameraOffSeconds = 0;
+        this.callbacks.onCameraOff?.(false);
+      }
+    }, 1000);
+  }
 
   private connectSignaling() {
     if (!this.isRunning || this.multipleTabsBlocked) return;
@@ -93,29 +93,15 @@ export class ProctorEngine {
     try {
       this.ws = new WebSocket(wsUrl);
 
-      this.ws.onopen = () => {
-        // Immediately push an initial camera frame so E-2606026 sees candidate live on entry
-        const frame = this.captureSnapshot();
-        if (frame && this.ws && this.ws.readyState === WebSocket.OPEN) {
-          this.ws.send(JSON.stringify({ type: "candidate_snapshot", frame }));
-        }
-      };
-
       this.ws.onmessage = async (event) => {
         try {
           const msg = JSON.parse(event.data);
-
           if (msg.type === "error" && msg.code === "MULTIPLE_TABS_BLOCKED") {
             this.multipleTabsBlocked = true;
             return;
           }
           if (msg.type === "proctor_message" && this.callbacks.onProctorMessage) {
             this.callbacks.onProctorMessage(msg.message, msg.sender || "Proctor");
-          } else if (msg.type === "webrtc_offer") {
-            // Monitor initiated WebRTC connection
-            await this.handleWebRTCOffer(msg.sdp);
-          } else if (msg.type === "webrtc_candidate" && this.peerConnection) {
-            await this.peerConnection.addIceCandidate(new RTCIceCandidate(msg.candidate));
           }
         } catch {}
       };
@@ -125,7 +111,7 @@ export class ProctorEngine {
           if (this.wsReconnectTimeout) clearTimeout(this.wsReconnectTimeout);
           this.wsReconnectTimeout = setTimeout(() => {
             this.connectSignaling();
-          }, 4000 + Math.random() * 2000);
+          }, 5000 + Math.random() * 3000);
         }
       };
 
@@ -134,82 +120,7 @@ export class ProctorEngine {
           this.ws?.close();
         } catch {}
       };
-
-      // Start live snapshots after 1 second if WebRTC is still negotiating
-      setTimeout(() => {
-        if (!this.webrtcConnected && this.isRunning) {
-          this.startSnapshotFallback();
-        }
-      }, 1000);
-    } catch {
-      this.startSnapshotFallback();
-    }
-  }
-
-  private startSnapshotFallback() {
-    if (this.snapshotFallbackInterval) return;
-    this.snapshotFallbackInterval = setInterval(() => {
-      if (!this.isRunning || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
-      // If WebRTC is connected, no need to send WS frames
-      if (this.webrtcConnected) return;
-
-      const frame = this.captureSnapshot();
-      if (frame) {
-        this.ws.send(JSON.stringify({
-          type: "candidate_snapshot",
-          frame: frame
-        }));
-      }
-    }, 4000); // 4-second interval for lightweight & smooth live monitoring without overloading Render
-  }
-
-  private async handleWebRTCOffer(sdp: any) {
-    if (!this.stream) return;
-    try {
-      const pc = new RTCPeerConnection({
-        iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
-      });
-      this.peerConnection = pc;
-
-      this.stream.getTracks().forEach((track) => {
-        if (this.stream) pc.addTrack(track, this.stream);
-      });
-
-      pc.onicecandidate = (event) => {
-        if (event.candidate && this.ws && this.ws.readyState === WebSocket.OPEN) {
-          this.ws.send(JSON.stringify({
-            type: "webrtc_candidate",
-            candidate: event.candidate
-          }));
-        }
-      };
-
-      pc.onconnectionstatechange = () => {
-        if (pc.connectionState === "connected") {
-          this.webrtcConnected = true;
-          if (this.snapshotFallbackInterval) {
-            clearInterval(this.snapshotFallbackInterval);
-            this.snapshotFallbackInterval = null;
-          }
-        } else if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
-          this.webrtcConnected = false;
-          this.startSnapshotFallback();
-        }
-      };
-
-      await pc.setRemoteDescription(new RTCSessionDescription(sdp));
-      const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
-
-      if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-        this.ws.send(JSON.stringify({
-          type: "webrtc_answer",
-          sdp: answer
-        }));
-      }
-    } catch {
-      this.startSnapshotFallback();
-    }
+    } catch {}
   }
 
   private attachEventListeners() {
@@ -223,13 +134,12 @@ export class ProctorEngine {
     document.addEventListener("contextmenu", this.handleContextMenu);
     window.addEventListener("keydown", this.handleKeyCombos, true);
 
-    // Camera track listeners
     if (this.stream) {
       const vTrack = this.stream.getVideoTracks()[0];
       if (vTrack) {
         vTrack.onended = () => this.handleCameraTrackEnded();
         vTrack.onmute = () => this.handleCameraTrackEnded();
-        vTrack.onunmute = () => this.callbacks.onCameraOff(false);
+        vTrack.onunmute = () => this.callbacks.onCameraOff?.(false);
       }
     }
   }
@@ -246,19 +156,6 @@ export class ProctorEngine {
     window.removeEventListener("keydown", this.handleKeyCombos, true);
   }
 
-  // --- Snapshot Generation (160x120 JPEG quality 0.35 for fast smooth lightweight streaming) ---
-  private captureSnapshot(): string | undefined {
-    if (!this.videoEl || !this.canvasEl) return undefined;
-    try {
-      const ctx = this.canvasEl.getContext("2d");
-      if (!ctx) return undefined;
-      ctx.drawImage(this.videoEl, 0, 0, 160, 120);
-      return this.canvasEl.toDataURL("image/jpeg", 0.35);
-    } catch {
-      return undefined;
-    }
-  }
-
   public resetViolationCooldown(kind?: string) {
     if (kind) {
       delete this.lastViolationTime[kind];
@@ -267,17 +164,18 @@ export class ProctorEngine {
     }
   }
 
-  // --- Send Violation Report ---
+  // --- Send Violation Report (Metadata ONLY, zero image/snapshot payloads) ---
   private async reportViolation(kind: string, detail: Record<string, any> = {}) {
     if (!this.isRunning) return;
 
-    // Check 2.5-second debounce for duplicate events of same kind to avoid flood while remaining responsive
     const now = Date.now();
     const lastTime = this.lastViolationTime[kind] || 0;
     if (now - lastTime < 2500) return;
     this.lastViolationTime[kind] = now;
 
-    const snapshot = this.captureSnapshot();
+    if (kind === "TAB_SWITCH") {
+      this.tabSwitchCount += 1;
+    }
 
     try {
       const res = await fetch("/api/candidate/violation", {
@@ -287,9 +185,8 @@ export class ProctorEngine {
           Authorization: `Bearer ${localStorage.getItem("assess_token") || ""}`,
         },
         body: JSON.stringify({
-          kind: kind,
-          detail: detail,
-          snapshot: snapshot,
+          kind,
+          detail,
         }),
       });
 
@@ -313,16 +210,18 @@ export class ProctorEngine {
     } catch {}
   }
 
-  // --- Event Handlers ---
+  private handleCameraTrackEnded = () => {
+    this.callbacks.onCameraOff?.(true);
+    this.reportViolation("CAMERA_OFF", { description: "Local camera track interrupted or revoked" });
+  };
+
   private handleVisibilityChange = () => {
     if (document.hidden) {
-      // Immediate violation trigger on tab switch / minimize
       this.reportViolation("TAB_SWITCH", { description: "Candidate switched away from browser tab" });
     }
   };
 
   private handleWindowBlur = () => {
-    // Detect window unfocus / alt-tab with quick 600ms debounce
     if (this.windowBlurTimer) clearTimeout(this.windowBlurTimer);
     this.windowBlurTimer = setTimeout(() => {
       this.reportViolation("TAB_SWITCH", { description: "Candidate unfocused or switched window" });
@@ -355,7 +254,6 @@ export class ProctorEngine {
     const key = e.key.toUpperCase();
     const isCtrl = e.ctrlKey || e.metaKey;
 
-    // Block DevTools shortcuts and Print/Save
     if (
       key === "F12" ||
       (isCtrl && ["I", "J", "C", "U", "S", "P"].includes(key)) ||
@@ -367,130 +265,40 @@ export class ProctorEngine {
     }
   };
 
-  private handleCameraTrackEnded = () => {
-    this.callbacks.onCameraOff(true);
-    this.reportViolation("CAMERA_OFF", { description: "Camera track interrupted or revoked" });
-  };
-
-  // --- In-Browser Face & Gaze Heuristics (1-second analysis loop) ---
-  private startFaceAnalysis() {
-    this.faceAnalysisInterval = setInterval(() => {
-      // Periodic check: camera track must remain live and active
-      const vTrack = this.stream?.getVideoTracks()[0];
-      const isLive = !!(vTrack && vTrack.readyState === "live" && !vTrack.muted && vTrack.enabled);
-      if (!isLive) {
-        this.callbacks.onCameraOff(true);
-        this.noFaceSecondsCount++;
-        // If camera track is off or muted for 3 seconds, trigger warning
-        if (this.noFaceSecondsCount >= 3) {
-          this.noFaceSecondsCount = 0;
-          this.reportViolation("CAMERA_OFF", { description: "Camera feed disabled, muted, or covered for > 3s" });
-        }
-        return;
-      } else {
-        this.callbacks.onCameraOff(false);
-      }
-
-      if (!this.videoEl || !this.canvasEl || this.videoEl.readyState < 2) return;
-
-      try {
-        const ctx = this.canvasEl.getContext("2d");
-        if (!ctx) return;
-
-        ctx.drawImage(this.videoEl, 0, 0, 160, 120);
-        const imgData = ctx.getImageData(0, 0, 160, 120);
-        const data = imgData.data;
-
-        // Centroid & Skin-tone detection
-        let skinPixels = 0;
-        let centerSkinPixels = 0;
-        let totalX = 0;
-        let totalY = 0;
-
-        for (let i = 0; i < data.length; i += 4) {
-          const r = data[i];
-          const g = data[i + 1];
-          const b = data[i + 2];
-
-          // Normalized skin tone thresholding in RGB space
-          if (r > 60 && g > 40 && b > 20 && r > g && r > b && (r - g) > 12) {
-            skinPixels++;
-            const pixelIndex = i / 4;
-            const x = pixelIndex % 160;
-            const y = Math.floor(pixelIndex / 160);
-            totalX += x;
-            totalY += y;
-
-            // Central 60% viewport where candidate's face naturally sits
-            if (x >= 25 && x <= 135 && y >= 15 && y <= 105) {
-              centerSkinPixels++;
-            }
-          }
-        }
-
-        const now = Date.now();
-
-        // Face is present when sufficient skin pixels are detected in central region
-        const isFacePresent = skinPixels >= 350 && centerSkinPixels >= 200;
-
-        // 1. Check No Face (> 3s threshold)
-        if (!isFacePresent) {
-          this.noFaceSecondsCount++;
-          if (this.noFaceSecondsCount >= 3) {
-            this.noFaceSecondsCount = 0;
-            this.reportViolation("NO_FACE", {
-              skinPixelCount: skinPixels,
-              centerSkinPixels: centerSkinPixels,
-              description: "Face not detected in camera frame for > 3s"
-            });
-          }
-        } else {
-          this.noFaceSecondsCount = 0;
-
-          // 2. Check Gaze / Looking Away (> 5s, 15s cooldown)
-          const avgX = totalX / skinPixels;
-          const avgY = totalY / skinPixels;
-
-          // If face centroid is significantly offset from center (160x120 -> center is 80, 60)
-          const isOffset = avgX < 20 || avgX > 140 || avgY < 12 || avgY > 108;
-
-          if (isOffset && now > this.lookingAwayCooldownUntil) {
-            this.lookingAwaySecondsCount++;
-            if (this.lookingAwaySecondsCount >= 5) {
-              this.lookingAwaySecondsCount = 0;
-              this.lookingAwayCooldownUntil = now + 15000; // 15-second cooldown
-              this.reportViolation("LOOKING_AWAY", { avgX, avgY, description: "Candidate looking away from screen > 5s" });
-            }
-          } else {
-            this.lookingAwaySecondsCount = 0;
-          }
-        }
-      } catch {}
-    }, 1000);
-  }
-
-  // --- Heartbeat Loop (10s: keeps Render server actively warm without connection load) ---
+  // --- Lightweight Heartbeat Loop (once every 60s with metadata only, zero images) ---
   private startHeartbeat() {
+    const intervalMs = 60000 + Math.floor(Math.random() * 4000);
     this.heartbeatInterval = setInterval(async () => {
       if (!this.isRunning) return;
       try {
-        const vTrack = this.stream?.getVideoTracks()[0];
-        const cameraActive = !!(vTrack && vTrack.readyState === "live" && !vTrack.muted);
         const fullscreenActive = !!document.fullscreenElement;
-
-        await fetch("/api/candidate/heartbeat", {
+        const cameraActive = this.isLocalCameraLive();
+        await fetch("/api/proctor/heartbeat", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${localStorage.getItem("assess_token") || ""}`,
           },
           body: JSON.stringify({
+            examSessionId: this.examSessionId,
+            cameraActive,
+            tabSwitchCount: this.tabSwitchCount,
             timestamp: Date.now() / 1000,
             fullscreen_active: fullscreenActive,
             camera_active: cameraActive,
           }),
         });
       } catch {}
-    }, 10000);
+    }, intervalMs);
+  }
+
+  // --- Render Free-Tier Keepalive Ping (GET /api/health every 10 minutes, zero DB hit) ---
+  private startHealthKeepalive() {
+    this.healthKeepaliveInterval = setInterval(async () => {
+      if (!this.isRunning) return;
+      try {
+        await fetch("/api/health");
+      } catch {}
+    }, 10 * 60 * 1000);
   }
 }

@@ -72,11 +72,11 @@ export const RulesConsentPage: React.FC<RulesConsentPageProps> = ({ user, onCons
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-2">
             <div className="flex items-center gap-2 text-brand-600 font-semibold text-sm">
-              <Camera className="w-4 h-4 text-rose-600" />
-              <span className="text-slate-900 font-bold">Compulsory Camera Monitoring</span>
+              <ShieldCheck className="w-4 h-4 text-emerald-600" />
+              <span className="text-slate-900 font-bold">Manual Supervision</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Keeping your camera open, active, and unobstructed is strictly compulsory for the full 60 minutes. The assessment content freezes immediately if your camera is disconnected or revoked.
+              This assessment is supervised manually by authorized proctors. No continuous webcam streaming is required, keeping your browser fast and lightweight.
             </p>
           </div>
 
@@ -140,7 +140,7 @@ export const RulesConsentPage: React.FC<RulesConsentPageProps> = ({ user, onCons
               className="mt-0.5 w-4 h-4 text-brand-600 rounded border-slate-300 focus:ring-brand-500 cursor-pointer"
             />
             <span className="text-xs text-slate-700 leading-relaxed">
-              I have read, understood, and agree to the assessment guidelines and proctoring privacy terms. I consent to live camera monitoring, activity logging, and single-device enforcement during this 60-minute test.
+              I have read, understood, and agree to the assessment guidelines and proctoring privacy terms. I consent to activity logging, fullscreen enforcement, and single-device enforcement during this test.
             </span>
           </label>
         </div>

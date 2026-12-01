@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = os.getenv("ENVIRONMENT", "development")
     SECRET_KEY: str = os.getenv("SECRET_KEY", "dev_secret_key_change_in_production_1234567890")
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 180  # 3 hours, enough for 60-min exam + review
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 240  # 4 hours, prevents 401 expiry during long exams
 
     # Database
     DATABASE_URL: str = os.getenv(
@@ -18,10 +18,10 @@ class Settings(BaseSettings):
         "sqlite:///./assess_local.db"
     )
 
-    # DB Pool tuning for concurrent users
-    DB_POOL_SIZE: int = int(os.getenv("DB_POOL_SIZE", "15"))
-    DB_MAX_OVERFLOW: int = int(os.getenv("DB_MAX_OVERFLOW", "25"))
-    DB_POOL_TIMEOUT: int = int(os.getenv("DB_POOL_TIMEOUT", "15"))
+    # Strict DB Pool cap for 256MB Render Postgres (max 5 connections)
+    DB_POOL_SIZE: int = int(os.getenv("DB_POOL_SIZE", "3"))
+    DB_MAX_OVERFLOW: int = int(os.getenv("DB_MAX_OVERFLOW", "2"))
+    DB_POOL_TIMEOUT: int = int(os.getenv("DB_POOL_TIMEOUT", "10"))
     DB_POOL_RECYCLE: int = int(os.getenv("DB_POOL_RECYCLE", "240"))
     DB_POOL_PRE_PING: bool = True
 

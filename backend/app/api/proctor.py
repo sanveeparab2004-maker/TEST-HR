@@ -21,6 +21,7 @@ from backend.app.models.models import Attempt, Violation, Snapshot, Event
 from backend.app.core.signaling import signaling_manager
 
 router = APIRouter(prefix="/candidate", tags=["Proctoring Engine"])
+proctor_router_v2 = APIRouter(prefix="/proctor", tags=["Proctoring Engine"])
 
 # Uncounted violation kinds (informational / logged only)
 UNCOUNTED_KINDS = {"NETWORK_OFFLINE", "HEARTBEAT_RECONNECTED", "WINDOW_BLUR_BRIEF"}
@@ -264,6 +265,21 @@ def heartbeat(
         remaining_seconds=remaining,
         server_time=now
     )
+
+
+@proctor_router_v2.post("/heartbeat")
+def lightweight_proctor_heartbeat(
+    req: HeartbeatRequest,
+    current_user: SessionUser = Depends(require_role("CANDIDATE"))
+):
+    """Lightweight metadata-only heartbeat (zero DB queries, zero image payloads)."""
+    att_id = req.examSessionId or current_user.attempt_id
+    if att_id:
+        _last_heartbeats[att_id] = time.time()
+    return {
+        "status": "ok",
+        "server_time": datetime.now(timezone.utc).isoformat()
+    }
 
 
 @router.get("/violations")

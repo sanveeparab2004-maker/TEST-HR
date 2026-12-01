@@ -9,7 +9,7 @@ from backend.app.core.database import check_database_connection, run_advisory_lo
 from backend.app.api.auth import router as auth_router
 from backend.app.api.candidate import router as candidate_router
 from backend.app.api.admin_device import router as admin_router
-from backend.app.api.proctor import router as proctor_router
+from backend.app.api.proctor import router as proctor_router, proctor_router_v2
 from backend.app.api.monitor import router as monitor_router
 from backend.app.api.admin import router as admin_api_router
 
@@ -91,8 +91,15 @@ app.include_router(auth_router, prefix="/api")
 app.include_router(candidate_router, prefix="/api")
 app.include_router(admin_router, prefix="/api")
 app.include_router(proctor_router, prefix="/api")
+app.include_router(proctor_router_v2, prefix="/api")
 app.include_router(admin_api_router, prefix="/api")
 app.include_router(monitor_router)
+
+
+@app.get("/api/health", tags=["System"])
+def lightweight_health():
+    """Zero-DB health check for mid-exam keepalive pings (prevents Render free-tier cold start)."""
+    return {"status": "ok"}
 
 
 @app.get("/healthz", tags=["System"])

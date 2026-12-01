@@ -19,27 +19,22 @@ export const SystemCheckPage: React.FC<SystemCheckPageProps> = ({ user, onSystem
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
 
-  // Initialize checks
   useEffect(() => {
-    // 1. Browser check
     const ua = navigator.userAgent.toLowerCase();
     const isChromeOrEdge = ua.includes("chrome") || ua.includes("edg");
     setBrowserPass(isChromeOrEdge);
 
-    // 2. Fullscreen capability check
     const fsAvailable = !!(
       document.fullscreenEnabled ||
       (document as any).webkitFullscreenEnabled
     );
     setFullscreenPass(fsAvailable);
 
-    // 3. Network listener
     const handleOnline = () => setNetworkPass(true);
     const handleOffline = () => setNetworkPass(false);
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
 
-    // 4. Request Camera
     startCamera();
 
     return () => {
@@ -48,7 +43,6 @@ export const SystemCheckPage: React.FC<SystemCheckPageProps> = ({ user, onSystem
     };
   }, []);
 
-  // Ensure video element receives stream when ready
   useEffect(() => {
     if (videoRef.current && stream) {
       if (videoRef.current.srcObject !== stream) {
@@ -81,29 +75,27 @@ export const SystemCheckPage: React.FC<SystemCheckPageProps> = ({ user, onSystem
         videoRef.current.srcObject = mediaStream;
         videoRef.current.play().catch(() => {});
       }
-    } catch (err: any) {
+    } catch {
       setCameraPass(false);
       setCameraError(
-        "Camera access is compulsory. Please allow camera permissions in your browser address bar and reload."
+        "Camera access is required locally. Please allow camera permissions in your browser address bar and retry."
       );
     }
   };
 
-  const allPassed = cameraPass && browserPass && fullscreenPass && networkPass;
+  const allPassed = cameraPass && fullscreenPass && networkPass;
 
   const handleStartExam = () => {
     if (!allPassed || !stream) return;
-    setCountdown(5);
+    setCountdown(3);
   };
 
-  // Countdown handler
   useEffect(() => {
     if (countdown === null) return;
     if (countdown > 0) {
       const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
       return () => clearTimeout(timer);
     } else if (countdown === 0 && stream) {
-      // Enter Fullscreen & Begin
       try {
         if (document.documentElement.requestFullscreen) {
           document.documentElement.requestFullscreen().catch(() => {});
@@ -115,7 +107,6 @@ export const SystemCheckPage: React.FC<SystemCheckPageProps> = ({ user, onSystem
 
   return (
     <div className="max-w-4xl mx-auto py-10 px-6">
-      {/* Step Indicator */}
       <div className="flex items-center justify-between mb-8 pb-4 border-b border-slate-200">
         <div className="flex items-center gap-2 text-slate-400">
           <span className="w-7 h-7 rounded-full bg-slate-100 text-xs font-medium flex items-center justify-center">1</span>
@@ -134,17 +125,17 @@ export const SystemCheckPage: React.FC<SystemCheckPageProps> = ({ user, onSystem
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
-        {/* Left: Video Preview with Face Alignment Oval */}
+        {/* Local Camera Preview (never uploaded to server) */}
         <div className="md:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
               <Camera className="w-5 h-5 text-brand-600" />
-              Camera Alignment Check
+              Local Camera Check
             </h3>
             {cameraPass && (
               <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                Active Feed
+                Local Feed Ready
               </span>
             )}
           </div>
@@ -164,16 +155,7 @@ export const SystemCheckPage: React.FC<SystemCheckPageProps> = ({ user, onSystem
               className={`w-full h-full object-cover -scale-x-100 ${cameraPass ? "block" : "hidden"}`}
             />
 
-            {cameraPass ? (
-              /* Face Alignment Oval Guide */
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                <div className="w-44 h-56 rounded-[50%] border-2 border-dashed border-emerald-400/80 shadow-[0_0_20px_rgba(16,185,129,0.2)] flex items-center justify-center">
-                  <p className="text-[11px] font-medium text-emerald-300 bg-slate-900/70 px-2 py-0.5 rounded-md backdrop-blur-sm">
-                    Align Face Here
-                  </p>
-                </div>
-              </div>
-            ) : (
+            {!cameraPass && (
               <div className="text-center p-6 space-y-3">
                 <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center text-slate-400 mx-auto">
                   <Camera className="w-6 h-6" />
@@ -183,7 +165,7 @@ export const SystemCheckPage: React.FC<SystemCheckPageProps> = ({ user, onSystem
                 </p>
                 <button
                   onClick={startCamera}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium transition-colors cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   Retry Camera
@@ -193,17 +175,15 @@ export const SystemCheckPage: React.FC<SystemCheckPageProps> = ({ user, onSystem
           </div>
 
           <p className="text-xs text-slate-500 text-center leading-relaxed">
-            Ensure your face is clearly visible, well-lit, and positioned within the oval guide.
+            Your camera stays local in your browser for self-monitoring. No video or images are uploaded to the server.
           </p>
         </div>
 
-        {/* Right: Automated Verification List */}
         <div className="md:col-span-5 space-y-6">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
             <h3 className="font-bold text-slate-900 text-base">Readiness Verification</h3>
 
             <div className="space-y-3.5">
-              {/* Check 1: Camera */}
               <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100">
                 {cameraPass ? (
                   <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
@@ -211,14 +191,13 @@ export const SystemCheckPage: React.FC<SystemCheckPageProps> = ({ user, onSystem
                   <XCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
                 )}
                 <div>
-                  <p className="text-xs font-semibold text-slate-800">Webcam Permission</p>
+                  <p className="text-xs font-semibold text-slate-800">Local Webcam Permission</p>
                   <p className="text-[11px] text-slate-500">
-                    {cameraPass ? "Video hardware connected" : "Compulsory for test participation"}
+                    {cameraPass ? "Camera active locally" : "Required for local exam check"}
                   </p>
                 </div>
               </div>
 
-              {/* Check 2: Browser */}
               <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100">
                 {browserPass ? (
                   <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
@@ -233,7 +212,6 @@ export const SystemCheckPage: React.FC<SystemCheckPageProps> = ({ user, onSystem
                 </div>
               </div>
 
-              {/* Check 3: Fullscreen */}
               <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100">
                 {fullscreenPass ? (
                   <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
@@ -248,7 +226,6 @@ export const SystemCheckPage: React.FC<SystemCheckPageProps> = ({ user, onSystem
                 </div>
               </div>
 
-              {/* Check 4: Network */}
               <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100">
                 {networkPass ? (
                   <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
@@ -264,7 +241,6 @@ export const SystemCheckPage: React.FC<SystemCheckPageProps> = ({ user, onSystem
               </div>
             </div>
 
-            {/* Countdown / Start Action */}
             <div className="pt-2">
               {countdown !== null ? (
                 <div className="text-center py-4 rounded-xl bg-brand-50 border border-brand-200">
@@ -278,7 +254,7 @@ export const SystemCheckPage: React.FC<SystemCheckPageProps> = ({ user, onSystem
                   className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-medium text-sm shadow-md shadow-brand-600/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <Play className="w-4 h-4 fill-white" />
-                  <span>Start 60-Minute Assessment</span>
+                  <span>Start Assessment</span>
                 </button>
               )}
             </div>

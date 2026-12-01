@@ -21,10 +21,13 @@ class ViolationReportResponse(BaseModel):
 
 
 class HeartbeatRequest(BaseModel):
-    timestamp: float
+    timestamp: Optional[float] = None
     current_question_id: Optional[int] = None
     fullscreen_active: bool = True
     camera_active: bool = True
+    examSessionId: Optional[int] = None
+    cameraActive: Optional[bool] = None
+    tabSwitchCount: Optional[int] = None
 
 
 class HeartbeatResponse(BaseModel):

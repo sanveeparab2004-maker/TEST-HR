@@ -64,70 +64,8 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({ user, onLogout, isEmbe
   const [sendingMsg, setSendingMsg] = useState(false);
 
   const wsRef = useRef<WebSocket | null>(null);
-  const peerConnections = useRef<Record<number, RTCPeerConnection>>({});
-  const videoRefs = useRef<Record<number, HTMLVideoElement | null>>({});
-  const [remoteStreams, setRemoteStreams] = useState<Record<number, MediaStream>>({});
 
-  // Initiate WebRTC peer connection to candidate
-  const initiateWebRTC = async (attemptId: number) => {
-    if (peerConnections.current[attemptId] || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
-
-    try {
-      const pc = new RTCPeerConnection({
-        iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
-      });
-      peerConnections.current[attemptId] = pc;
-
-      // Request incoming video track
-      pc.addTransceiver("video", { direction: "recvonly" });
-
-      pc.ontrack = (event) => {
-        if (event.streams && event.streams[0]) {
-          const stream = event.streams[0];
-          setRemoteStreams((prev) => ({ ...prev, [attemptId]: stream }));
-        }
-      };
-
-      pc.onicecandidate = (event) => {
-        if (event.candidate && wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-          wsRef.current.send(JSON.stringify({
-            type: "webrtc_candidate",
-            target_attempt_id: attemptId,
-            candidate: event.candidate
-          }));
-        }
-      };
-
-      pc.onconnectionstatechange = () => {
-        if (pc.connectionState === "connected") {
-          setCandidates((prev) =>
-            prev.map((c) =>
-              c.attempt_id === attemptId ? { ...c, is_snapshot_mode: false } : c
-            )
-          );
-        } else if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
-          setRemoteStreams((prev) => {
-            const next = { ...prev };
-            delete next[attemptId];
-            return next;
-          });
-        }
-      };
-
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-
-      wsRef.current.send(JSON.stringify({
-        type: "webrtc_offer",
-        target_attempt_id: attemptId,
-        sdp: offer
-      }));
-    } catch (e) {
-      console.error("WebRTC initiation error:", e);
-    }
-  };
-
-  // 1. Initial Candidates Fetch & Polling (every 5s)
+  // 1. Initial Candidates Fetch & Polling (every 10s, lightweight)
   const fetchCandidates = async () => {
     try {
       const res = await fetch("/api/monitor/candidates", {
@@ -137,29 +75,18 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({ user, onLogout, isEmbe
       });
       if (res.ok) {
         const data = await res.json();
-        setCandidates((prev) => {
-          // Merge existing snapshot frames if any
-          const frameMap: Record<number, { frame?: string; snapMode?: boolean }> = {};
-          prev.forEach((c) => {
-            frameMap[c.attempt_id] = { frame: c.snapshot_frame, snapMode: c.is_snapshot_mode };
-          });
-          return data.map((c: any) => ({
-            ...c,
-            snapshot_frame: frameMap[c.attempt_id]?.frame || c.snapshot_frame,
-            is_snapshot_mode: frameMap[c.attempt_id]?.snapMode ?? (!!c.snapshot_frame && !remoteStreams[c.attempt_id]),
-          }));
-        });
+        setCandidates(data);
       }
     } catch {}
   };
 
   useEffect(() => {
     fetchCandidates();
-    const interval = setInterval(fetchCandidates, 5000);
+    const interval = setInterval(fetchCandidates, 10000);
     return () => clearInterval(interval);
   }, []);
 
-  // 2. Connect WebSocket Signalling
+  // 2. Connect Lightweight WebSocket for Real-Time Incident Alerts & Online Status
   useEffect(() => {
     const token = localStorage.getItem("assess_token");
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -172,7 +99,6 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({ user, onLogout, isEmbe
         const msg = JSON.parse(event.data);
 
         if (msg.type === "violation_alert") {
-          // New violation event pushed in real-time
           const newEv: ViolationEvent = {
             id: msg.violation_id,
             attempt_id: msg.attempt_id,
@@ -185,7 +111,6 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({ user, onLogout, isEmbe
           };
           setLiveEvents((prev) => [newEv, ...prev.slice(0, 49)]);
 
-          // Update candidate tile in-place
           setCandidates((prev) =>
             prev.map((c) => {
               if (c.attempt_id === msg.attempt_id) {
@@ -204,51 +129,14 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({ user, onLogout, isEmbe
           if (soundEnabled) {
             playAlertSound();
           }
-        } else if (msg.type === "webrtc_answer") {
-          const attId = msg.attempt_id;
-          const pc = peerConnections.current[attId];
-          if (pc && msg.sdp) {
-            try {
-              await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
-            } catch (err) {
-              console.error("Set remote description error:", err);
-            }
-          }
-        } else if (msg.type === "webrtc_candidate") {
-          const attId = msg.attempt_id;
-          const pc = peerConnections.current[attId];
-          if (pc && msg.candidate) {
-            try {
-              await pc.addIceCandidate(new RTCIceCandidate(msg.candidate));
-            } catch (err) {
-              console.error("Add ICE candidate error:", err);
-            }
-          }
-        } else if (msg.type === "candidate_snapshot" || msg.type === "fallback_snapshot") {
-          const attId = msg.attempt_id;
-          // Attempt WebRTC initiation if not already started
-          if (attId && !peerConnections.current[attId]) {
-            initiateWebRTC(attId);
-          }
-          setCandidates((prev) =>
-            prev.map((c) =>
-              c.attempt_id === attId
-                ? { ...c, snapshot_frame: msg.frame, is_snapshot_mode: !remoteStreams[attId] }
-                : c
-            )
-          );
         } else if (msg.type === "candidate_online") {
           fetchCandidates();
-          if (msg.attempt_id && !peerConnections.current[msg.attempt_id]) {
-            initiateWebRTC(msg.attempt_id);
-          }
         }
       } catch {}
     };
 
     return () => {
       ws.close();
-      Object.values(peerConnections.current).forEach((pc) => pc.close());
     };
   }, [soundEnabled]);
 
@@ -560,49 +448,44 @@ export const MonitorWall: React.FC<MonitorWallProps> = ({ user, onLogout, isEmbe
                       </div>
                     </div>
 
-                    {/* Camera / Snapshot Display */}
-                    <div className="relative aspect-[4/3] bg-black flex items-center justify-center overflow-hidden">
-                      {remoteStreams[c.attempt_id] ? (
-                        <video
-                          ref={(el) => {
-                            if (el && remoteStreams[c.attempt_id] && el.srcObject !== remoteStreams[c.attempt_id]) {
-                              el.srcObject = remoteStreams[c.attempt_id];
-                              el.play().catch(() => {});
-                            }
-                          }}
-                          autoPlay
-                          playsInline
-                          muted
-                          className="w-full h-full object-cover"
-                        />
-                      ) : c.snapshot_frame ? (
-                        <img
-                          src={c.snapshot_frame}
-                          alt="Candidate Feed"
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="text-center p-4">
-                          <Video className="w-8 h-8 text-slate-700 mx-auto mb-2 animate-pulse" />
-                          <p className="text-[11px] text-slate-500">Connecting Camera Feed...</p>
-                        </div>
-                      )}
+                    {/* Lightweight Manual Supervision Status Body (No Camera Streaming) */}
+                    <div className="relative p-4 bg-slate-950/70 flex flex-col justify-between min-h-[104px] gap-3">
+                      <div className="flex items-center justify-between text-xs">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                            c.status !== "IN_PROGRESS"
+                              ? "bg-slate-800 text-slate-300"
+                              : c.is_online
+                              ? "bg-emerald-950/80 text-emerald-300 border border-emerald-500/40"
+                              : "bg-rose-950/80 text-rose-300 border border-rose-500/40"
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              c.status !== "IN_PROGRESS"
+                                ? "bg-slate-400"
+                                : c.is_online
+                                ? "bg-emerald-400 animate-pulse"
+                                : "bg-rose-400"
+                            }`}
+                          ></span>
+                          {c.status !== "IN_PROGRESS" ? c.status : c.is_online ? "Active Session" : "Offline"}
+                        </span>
 
-                      {/* WebRTC Live vs Snapshot Fallback Badge */}
-                      {remoteStreams[c.attempt_id] ? (
-                        <span className="absolute top-2 left-2 bg-emerald-950/80 backdrop-blur-sm text-emerald-300 border border-emerald-500/40 text-[10px] font-semibold px-2 py-0.5 rounded-md flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
-                          WebRTC Live (30 FPS)
+                        <span className="text-[11px] font-mono text-slate-400">
+                          {Math.round((c.answered_count / (c.total_questions || 1)) * 100)}% Done
                         </span>
-                      ) : c.is_snapshot_mode ? (
-                        <span className="absolute top-2 left-2 bg-slate-900/80 backdrop-blur-sm text-amber-300 border border-amber-500/40 text-[10px] font-semibold px-2 py-0.5 rounded-md flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
-                          Live Feed (1s)
-                        </span>
-                      ) : null}
+                      </div>
+
+                      <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                        <div
+                          className="bg-brand-500 h-full transition-all duration-300"
+                          style={{ width: `${Math.min(100, Math.round((c.answered_count / (c.total_questions || 1)) * 100))}%` }}
+                        />
+                      </div>
 
                       {/* Status / Warning Pill & Shuffled Restart Badge */}
-                      <div className="absolute bottom-2 right-2 flex items-center gap-1.5 flex-wrap justify-end">
+                      <div className="flex items-center gap-1.5 flex-wrap justify-end">
                         {c.restart_count && c.restart_count > 0 ? (
                           <span
                             className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-600/90 text-white border border-purple-400/40 shadow-xs flex items-center gap-1"

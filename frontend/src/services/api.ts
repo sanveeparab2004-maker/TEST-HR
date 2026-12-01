@@ -22,13 +22,14 @@ export function setStoredDeviceToken(token: string): void {
 }
 
 const RETRYABLE_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524]);
+const RETRY_DELAYS_MS = [2000, 4000, 8000, 12000, 15000];
 
-async function fetchWithRetry(
+export async function safeFetchJson<T = any>(
   url: string,
   options: RequestInit = {},
-  config: { retries?: number; timeoutMs?: number; baseDelayMs?: number } = {}
-): Promise<Response> {
-  const { retries = 4, timeoutMs = 15000, baseDelayMs = 450 } = config;
+  config: { retries?: number; timeoutMs?: number } = {}
+): Promise<T> {
+  const { retries = 5, timeoutMs = 20000 } = config;
   let lastErr: any = null;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
@@ -38,23 +39,60 @@ async function fetchWithRetry(
       const res = await fetch(url, { ...options, signal: controller.signal });
       clearTimeout(timer);
 
-      if (!RETRYABLE_STATUSES.has(res.status) || attempt === retries) {
-        return res;
+      const contentType = res.headers.get("content-type") || "";
+      const isJson = contentType.toLowerCase().includes("application/json");
+
+      if (RETRYABLE_STATUSES.has(res.status)) {
+        if (attempt < retries) {
+          const retryAfter = Number(res.headers.get("Retry-After"));
+          const delay = !Number.isNaN(retryAfter) && retryAfter > 0
+            ? Math.min(retryAfter * 1000, 15000)
+            : RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)];
+          await new Promise((r) => setTimeout(r, delay));
+          continue;
+        }
+        let detail = `Server busy (${res.status})`;
+        if (isJson) {
+          try {
+            const errBody = await res.json();
+            detail = errBody.detail || detail;
+          } catch {}
+        }
+        throw new Error(detail);
       }
 
-      // Honor Retry-After if provided, else exponential backoff with jitter
-      const retryAfter = Number(res.headers.get("Retry-After"));
-      const delay = !Number.isNaN(retryAfter) && retryAfter > 0
-        ? Math.min(retryAfter * 1000, 8000)
-        : Math.min(baseDelayMs * Math.pow(2, attempt) + Math.random() * 400, 6000);
-      await new Promise((r) => setTimeout(r, delay));
-    } catch (err) {
+      if (!res.ok) {
+        let detail = `Request failed (${res.status})`;
+        if (isJson) {
+          try {
+            const errBody = await res.json();
+            detail = errBody.detail || detail;
+          } catch {}
+        }
+        throw new Error(detail);
+      }
+
+      if (!isJson) {
+        if (attempt < retries) {
+          const delay = RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)];
+          await new Promise((r) => setTimeout(r, delay));
+          continue;
+        }
+        throw new Error("Unexpected non-JSON response from server");
+      }
+
+      return (await res.json()) as T;
+    } catch (err: any) {
       clearTimeout(timer);
       lastErr = err;
-      if (attempt === retries) {
+      const isAbortOrNetwork =
+        err?.name === "AbortError" ||
+        err instanceof TypeError ||
+        String(err?.message || "").includes("Unexpected non-JSON");
+      if (!isAbortOrNetwork || attempt === retries) {
         throw err;
       }
-      const delay = Math.min(baseDelayMs * Math.pow(2, attempt) + Math.random() * 400, 6000);
+      const delay = RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)];
       await new Promise((r) => setTimeout(r, delay));
     }
   }
@@ -134,18 +172,9 @@ export const api = {
   },
 
   async getStatus(): Promise<CandidateStatus> {
-    const res = await fetchWithRetry(`${API_BASE}/candidate/status`, {
+    const data = await safeFetchJson<any>(`${API_BASE}/candidate/status`, {
       headers: getAuthHeaders(),
     });
-    if (!res.ok) {
-      let detail = "Failed to fetch status";
-      try {
-        const err = await res.json();
-        detail = err.detail || detail;
-      } catch {}
-      throw new Error(detail);
-    }
-    const data = await res.json();
     return {
       employeeCode: data.employee_code,
       fullName: data.full_name,
@@ -169,35 +198,17 @@ export const api = {
   },
 
   async giveConsent(): Promise<{ message: string; consent_at: string }> {
-    const res = await fetchWithRetry(`${API_BASE}/candidate/consent`, {
+    return safeFetchJson(`${API_BASE}/candidate/consent`, {
       method: "POST",
       headers: getAuthHeaders(),
       body: JSON.stringify({ consent: true }),
     });
-    if (!res.ok) {
-      let detail = "Failed to record consent";
-      try {
-        const err = await res.json();
-        detail = err.detail || detail;
-      } catch {}
-      throw new Error(detail);
-    }
-    return res.json();
   },
 
   async getExam(): Promise<ExamData> {
-    const res = await fetchWithRetry(`${API_BASE}/candidate/exam`, {
+    const data = await safeFetchJson<any>(`${API_BASE}/candidate/exam`, {
       headers: getAuthHeaders(),
     });
-    if (!res.ok) {
-      let detail = "Failed to load exam";
-      try {
-        const err = await res.json();
-        detail = err.detail || detail;
-      } catch {}
-      throw new Error(detail);
-    }
-    const data = await res.json();
     return {
       assessmentTitle: data.assessment_title,
       durationMinutes: data.duration_minutes,
@@ -238,7 +249,7 @@ export const api = {
     flagged?: boolean,
     textAnswer?: string | null
   ): Promise<{ status: string; remaining_seconds: number }> {
-    const res = await fetchWithRetry(
+    return safeFetchJson(
       `${API_BASE}/candidate/answer`,
       {
         method: "POST",
@@ -248,43 +259,26 @@ export const api = {
           option_id: optionId === undefined ? undefined : optionId,
           text_answer: textAnswer === undefined ? undefined : textAnswer,
           flagged: flagged === undefined ? undefined : flagged,
+          client_seq: Date.now(),
         }),
       },
-      { retries: 3, timeoutMs: 12000, baseDelayMs: 350 }
+      { retries: 3, timeoutMs: 12000 }
     );
-    if (!res.ok) {
-      let detail = "Failed to save answer";
-      try {
-        const err = await res.json();
-        detail = err.detail || detail;
-      } catch {}
-      throw new Error(detail);
-    }
-    return res.json();
   },
 
   async submitExam(
     answers?: Record<string, number | null>,
     textAnswers?: Record<string, string>
   ): Promise<any> {
-    const res = await fetchWithRetry(
+    return safeFetchJson(
       `${API_BASE}/candidate/submit`,
       {
         method: "POST",
         headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
         body: JSON.stringify({ answers: answers || {}, text_answers: textAnswers || {} }),
       },
-      { retries: 6, timeoutMs: 20000, baseDelayMs: 500 }
+      { retries: 5, timeoutMs: 25000 }
     );
-    if (!res.ok) {
-      let detail = `Submission failed (${res.status})`;
-      try {
-        const err = await res.json();
-        detail = err.detail || detail;
-      } catch {}
-      throw new Error(detail);
-    }
-    return res.json();
   },
 
   logout(): void {

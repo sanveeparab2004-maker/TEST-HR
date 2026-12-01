@@ -93,8 +93,8 @@ def get_monitored_candidates(
             att.id in _last_heartbeats and (now_ts - _last_heartbeats[att.id] < 45)
         )
 
-        # Get latest candidate webcam snapshot frame from signaling cache (avoid polling DB binary blobs every 5s)
-        snap_frame = signaling_manager.latest_snapshots.get(att.id)
+        # Camera monitoring removed; manual supervision only
+        snap_frame = None
 
         # Compute status ring color
         if att.status != "IN_PROGRESS":

@@ -48,6 +48,7 @@ class AnswerSaveRequest(BaseModel):
     option_id: Optional[int] = None
     text_answer: Optional[str] = None
     flagged: Optional[bool] = None
+    client_seq: Optional[int] = None
 
 
 class AnswerSaveResponse(BaseModel):

@@ -20,6 +20,9 @@ from backend.app.services.grading import grade_attempt
 
 router = APIRouter(prefix="/candidate", tags=["Candidate Exam Flow"])
 
+# Out-of-order request guard: {(attempt_id, question_id): latest_client_seq}
+_latest_answer_seq: Dict[tuple, int] = {}
+
 
 def resolve_candidate_attempt(current_user: SessionUser, db: Session, auto_create: bool = True) -> Attempt:
     """Resiliently resolve candidate attempt by ID, by employee_code, or auto-recover if wiped during redeploy."""
@@ -574,6 +577,24 @@ def save_answer(
 
     ans = db.query(Answer).filter_by(attempt_id=attempt.id, question_id=req.question_id).first()
     now = datetime.now(timezone.utc)
+
+    # Guard against older delayed requests overwriting a newer answer
+    seq_key = (attempt.id, req.question_id)
+    if req.client_seq is not None:
+        prev_seq = _latest_answer_seq.get(seq_key, 0)
+        if req.client_seq < prev_seq and ans is not None:
+            deadline = _as_utc(attempt.deadline_at)
+            remaining = max(0, int((deadline - now).total_seconds())) if deadline else 0
+            return AnswerSaveResponse(
+                status="saved",
+                question_id=req.question_id,
+                option_id=ans.option_id,
+                text_answer=ans.text_answer,
+                flagged=ans.flagged,
+                saved_at=ans.answered_at,
+                remaining_seconds=remaining
+            )
+        _latest_answer_seq[seq_key] = req.client_seq
 
     if not ans:
         ans = Answer(

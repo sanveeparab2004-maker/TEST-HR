@@ -41,22 +41,58 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
     }
   };
 
+  const draftAnswersKey = `assess_draft_answers_${user.employeeCode}`;
+  const draftTextKey = `assess_draft_text_${user.employeeCode}`;
+
+  const loadMergedAnswers = () => {
+    try {
+      const cached = localStorage.getItem(draftAnswersKey);
+      const parsed = cached ? JSON.parse(cached) : {};
+      return { ...parsed, ...(examData.answers || {}) };
+    } catch {
+      return examData.answers || {};
+    }
+  };
+
+  const loadMergedTextAnswers = () => {
+    try {
+      const cached = localStorage.getItem(draftTextKey);
+      const parsed = cached ? JSON.parse(cached) : {};
+      return { ...parsed, ...(examData.text_answers || {}) };
+    } catch {
+      return examData.text_answers || {};
+    }
+  };
+
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, number | null>>(examData.answers || {});
-  const [textAnswers, setTextAnswers] = useState<Record<string, string>>(examData.text_answers || {});
+  const [answers, setAnswers] = useState<Record<string, number | null>>(loadMergedAnswers);
+  const [textAnswers, setTextAnswers] = useState<Record<string, string>>(loadMergedTextAnswers);
   const [flagged, setFlagged] = useState<Record<string, boolean>>(examData.flagged || {});
   const [remainingSeconds, setRemainingSeconds] = useState(examData.remainingSeconds);
   const [warningCount, setWarningCount] = useState(examData.warningCount);
 
   // Sync state if fresh shuffled examData is loaded on restart
   useEffect(() => {
-    setAnswers(examData.answers || {});
-    setTextAnswers(examData.text_answers || {});
+    setAnswers(loadMergedAnswers());
+    setTextAnswers(loadMergedTextAnswers());
     setFlagged(examData.flagged || {});
     setRemainingSeconds(examData.remainingSeconds);
     setWarningCount(examData.warningCount);
     setCurrentIndex(0);
   }, [examData]);
+
+  // Persist answers continuously in localStorage on every change
+  useEffect(() => {
+    try {
+      localStorage.setItem(draftAnswersKey, JSON.stringify(answers));
+    } catch {}
+  }, [answers, draftAnswersKey]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(draftTextKey, JSON.stringify(textAnswers));
+    } catch {}
+  }, [textAnswers, draftTextKey]);
 
   // Proctoring modal & toast states
   const [activeWarning, setActiveWarning] = useState<{
@@ -69,6 +105,7 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
   const [postFinalToast, setPostFinalToast] = useState<string | null>(null);
   const [proctorMessage, setProctorMessage] = useState<{ text: string; sender: string } | null>(null);
   const [isCameraOff, setIsCameraOff] = useState(false);
+  const [autoSubmittingBanner, setAutoSubmittingBanner] = useState(false);
 
   // Autosave status
   const [saving, setSaving] = useState(false);
@@ -96,45 +133,43 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
     textAnswersRef.current = textAnswers;
   }, [textAnswers]);
 
-  // Initialize Proctoring Engine on mount
+  // Initialize Proctoring Engine on mount (local-only camera track check + fullscreen/tab focus + 60s metadata heartbeat)
   useEffect(() => {
-    if (stream) {
-      const engine = new ProctorEngine({
-        onWarning: (tier, message, kind, remaining, warnNum) => {
-          const calculatedNum = warnNum ?? (5 - remaining);
-          setActiveWarning({ tier, kind, message, remaining, warningNumber: calculatedNum });
-          setWarningCount(calculatedNum);
-        },
-        onRestart: (message, kind) => {
-          if (proctorEngineRef.current) {
-            proctorEngineRef.current.stop();
-          }
-          if (onEjected) {
-            onEjected(message, kind);
-          } else {
-            setActiveWarning({ tier: "RESTART", kind, message, remaining: 0, warningNumber: 6 });
-            setWarningCount(0);
-            setRemainingSeconds((examData.durationMinutes || 90) * 60);
-            setCurrentIndex(0);
-          }
-        },
-        onPostFinalNoted: (_kind, message) => {
-          setPostFinalToast(message);
-          setWarningCount((prev) => prev + 1);
-          setTimeout(() => setPostFinalToast(null), 5000);
-        },
-        onCameraOff: (isOff) => {
-          setIsCameraOff(isOff);
-        },
-        onProctorMessage: (msg, sender) => {
-          setProctorMessage({ text: msg, sender });
-          setTimeout(() => setProctorMessage(null), 10000);
-        },
-      });
+    const engine = new ProctorEngine({
+      onWarning: (tier, message, kind, remaining, warnNum) => {
+        const calculatedNum = warnNum ?? (5 - remaining);
+        setActiveWarning({ tier, kind, message, remaining, warningNumber: calculatedNum });
+        setWarningCount(calculatedNum);
+      },
+      onRestart: (message, kind) => {
+        if (proctorEngineRef.current) {
+          proctorEngineRef.current.stop();
+        }
+        if (onEjected) {
+          onEjected(message, kind);
+        } else {
+          setActiveWarning({ tier: "RESTART", kind, message, remaining: 0, warningNumber: 6 });
+          setWarningCount(0);
+          setRemainingSeconds((examData.durationMinutes || 90) * 60);
+          setCurrentIndex(0);
+        }
+      },
+      onPostFinalNoted: (_kind, message) => {
+        setPostFinalToast(message);
+        setWarningCount((prev) => prev + 1);
+        setTimeout(() => setPostFinalToast(null), 5000);
+      },
+      onCameraOff: (isOff) => {
+        setIsCameraOff(isOff);
+      },
+      onProctorMessage: (msg, sender) => {
+        setProctorMessage({ text: msg, sender });
+        setTimeout(() => setProctorMessage(null), 10000);
+      },
+    });
 
-      engine.start(stream);
-      proctorEngineRef.current = engine;
-    }
+    engine.start(stream, user.attemptId);
+    proctorEngineRef.current = engine;
 
     return () => {
       if (proctorEngineRef.current) {
@@ -145,15 +180,17 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
     };
   }, [stream]);
 
-  // Server clock timer countdown (1-second tick); jitters auto-submit 0-3s on 0 to prevent synchronized bursts
+  // Server clock timer countdown (1-second tick); jitters auto-submit 0-15s on 0 to prevent 45-user spike
   useEffect(() => {
     const timer = setInterval(() => {
       setRemainingSeconds((prev) => {
         if (prev <= 1) {
           clearInterval(timer);
+          setAutoSubmittingBanner(true);
+          const jitterMs = Math.floor(Math.random() * 15000);
           setTimeout(() => {
             handleFinalSubmit();
-          }, Math.floor(Math.random() * 2500));
+          }, jitterMs);
           return 0;
         }
         return prev - 1;
@@ -293,7 +330,12 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
 
     try {
       const submitRes = await api.submitExam(answersRef.current, textAnswersRef.current);
+      try {
+        localStorage.removeItem(draftAnswersKey);
+        localStorage.removeItem(draftTextKey);
+      } catch {}
       setShowReviewModal(false);
+      setAutoSubmittingBanner(false);
       onSubmitted(submitRes);
     } catch (err: any) {
       const errMsg = String(err?.message || "");
@@ -358,6 +400,19 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-between">
+      {/* Auto-Submitting Safe Jitter Banner */}
+      {autoSubmittingBanner && (
+        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-6">
+          <div className="bg-white rounded-2xl max-w-md w-full p-8 text-center space-y-4 shadow-2xl">
+            <div className="w-10 h-10 border-4 border-brand-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+            <h3 className="text-lg font-bold text-slate-900">Time Expired — Finalizing Exam</h3>
+            <p className="text-sm text-slate-600">
+              Submitting your exam safely, please keep this window open...
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Offline/Reconnecting Alert Banner */}
       {isOffline && (
         <div className="bg-amber-500 text-slate-950 font-semibold text-xs py-2 px-4 flex items-center justify-center gap-2 sticky top-0 z-50 shadow">
@@ -499,19 +554,19 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
 
         {/* Centre: Question Card & Controls */}
         <div className="lg:col-span-8 xl:col-span-9 order-1 lg:order-2 space-y-6 relative">
-          {/* Camera Off Curtain: Full-screen block if camera is interrupted */}
+          {/* Local Camera Off Curtain (client-side only, zero server upload) */}
           {isCameraOff && (
             <div className="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-xl flex flex-col items-center justify-center p-8 text-center text-white space-y-6 animate-fadeIn">
               <div className="w-20 h-20 rounded-3xl bg-rose-600/20 border-2 border-rose-500 flex items-center justify-center text-rose-500 shadow-xl shadow-rose-950/50">
                 <CameraOff className="w-10 h-10 animate-pulse" />
               </div>
               <div className="space-y-2 max-w-md">
-                <h2 className="text-2xl font-extrabold text-white tracking-tight">Camera Feed Required</h2>
+                <h2 className="text-2xl font-extrabold text-white tracking-tight">Local Camera Feed Required</h2>
                 <p className="text-xs text-rose-300 font-semibold tracking-wide uppercase">
-                  Proctoring Invariant: Keeping your camera open is compulsory
+                  Proctoring Invariant: Keeping your local camera active is compulsory
                 </p>
                 <p className="text-xs text-slate-300 leading-relaxed pt-2">
-                  All assessment questions and interactions are locked until your webcam feed is restored and unobstructed. Please ensure your camera is plugged in, permitted, and unblocked. Your assessment timer continues running.
+                  All assessment questions and interactions are locked until your local webcam feed is restored.
                 </p>
               </div>
               <button
@@ -601,7 +656,7 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
         </div>
       </main>
 
-      {/* Floating Draggable Self Camera Tile */}
+      {/* Floating Local-Only Self Camera Tile */}
       <SelfCameraTile stream={stream} warningCount={warningCount} />
 
       {/* Fullscreen Warning Modal (Warnings 1..5, and RESTART) */}
