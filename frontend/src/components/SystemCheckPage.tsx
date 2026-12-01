@@ -81,10 +81,10 @@ export const SystemCheckPage: React.FC<SystemCheckPageProps> = ({ user, onSystem
     }
   };
 
-  const allPassed = cameraPass && fullscreenPass && networkPass;
+  const allPassed = fullscreenPass && networkPass;
 
   const handleStartExam = () => {
-    if (!allPassed || !stream) return;
+    if (!allPassed) return;
     setCountdown(3);
   };
 
@@ -93,13 +93,13 @@ export const SystemCheckPage: React.FC<SystemCheckPageProps> = ({ user, onSystem
     if (countdown > 0) {
       const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
       return () => clearTimeout(timer);
-    } else if (countdown === 0 && stream) {
+    } else if (countdown === 0) {
       try {
         if (document.documentElement.requestFullscreen) {
           document.documentElement.requestFullscreen().catch(() => {});
         }
       } catch {}
-      onSystemCheckComplete(stream);
+      onSystemCheckComplete(stream as any);
     }
   }, [countdown, stream, onSystemCheckComplete]);
 
