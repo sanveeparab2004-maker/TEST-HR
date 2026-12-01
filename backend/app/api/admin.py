@@ -156,8 +156,10 @@ def get_all_results(
         att_id for (att_id,) in db.query(Violation.attempt_id).filter_by(review_status="CONFIRMED").distinct().all()
     }
 
+    seen_codes = set()
     results = []
     for c in candidates:
+        seen_codes.add(c.employee_code)
         att = attempts_by_code.get(c.employee_code)
         if att:
             has_confirmed = att.id in confirmed_attempt_ids
@@ -229,6 +231,44 @@ def get_all_results(
                 "submitted_at": None,
                 "candidate_profile": None,
             })
+
+    # Include any attempts whose Roster row is missing/inactive so no test result is ever hidden
+    for emp_code, att in attempts_by_code.items():
+        if emp_code in seen_codes:
+            continue
+        has_confirmed = att.id in confirmed_attempt_ids
+        integ = compute_integrity_status(att.warning_count, att.violation_count, has_confirmed)
+        mcq_s = float(att.mcq_score) if att.mcq_score is not None else (float(att.score) if att.score is not None else None)
+        desc_s = float(att.descriptive_score) if att.descriptive_score is not None else None
+        eval_status = getattr(att, "evaluation_status", "PENDING") or "PENDING"
+        if eval_status == "EVALUATED" and mcq_s is not None:
+            total_s = round(mcq_s + (desc_s or 0.0), 2)
+            res_label = "PASS" if total_s >= 49.0 else "FAIL"
+        else:
+            total_s = mcq_s
+            res_label = "PENDING EVALUATION" if att.status in ("SUBMITTED", "AUTO_SUBMITTED") else "IN PROGRESS"
+        results.append({
+            "attempt_id": att.id,
+            "employee_code": att.employee_code,
+            "full_name": att.entered_name,
+            "department": "HR",
+            "status": att.status,
+            "score": att.score,
+            "mcq_score": mcq_s,
+            "descriptive_score": desc_s,
+            "total_score": total_s,
+            "evaluation_status": eval_status,
+            "result": res_label,
+            "percentage": float(att.percentage) if att.percentage is not None else None,
+            "band": att.band,
+            "warning_count": att.warning_count,
+            "violation_count": att.violation_count,
+            "integrity_status": integ,
+            "time_taken_seconds": None,
+            "started_at": att.started_at,
+            "submitted_at": att.submitted_at,
+            "candidate_profile": None,
+        })
 
     return results
 

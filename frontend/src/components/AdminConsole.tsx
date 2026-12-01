@@ -94,8 +94,8 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
     try {
       const headers = { Authorization: `Bearer ${localStorage.getItem("assess_token") || ""}` };
       const [dashRes, resultsRes] = await Promise.all([
-        fetch("/api/admin/dashboard", { headers }),
-        fetch("/api/admin/results", { headers }),
+        fetch("/api/admin/dashboard", { headers, cache: "no-store" }),
+        fetch("/api/admin/results", { headers, cache: "no-store" }),
       ]);
 
       if (dashRes.ok) setStats(await dashRes.json());
@@ -609,7 +609,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
                               {r.department || "HR"}
                             </td>
                             <td className="py-3.5 px-3">
-                              {r.status === "SUBMITTED" ? (
+                              {r.status === "SUBMITTED" || r.status === "AUTO_SUBMITTED" ? (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-medium text-[11px] border border-emerald-200">
                                   <CheckCircle2 className="w-3 h-3 text-emerald-500" />
                                   <span>Completed</span>
