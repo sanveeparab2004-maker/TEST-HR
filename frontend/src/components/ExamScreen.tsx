@@ -210,14 +210,23 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
 
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
+    const retryInterval = setInterval(() => {
+      if (navigator.onLine && pendingSaveQueue.current.length > 0) {
+        flushPendingQueue();
+      }
+    }, 10000);
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
+      clearInterval(retryInterval);
     };
   }, []);
 
   const flushPendingQueue = async () => {
-    if (pendingSaveQueue.current.length === 0) return;
+    if (pendingSaveQueue.current.length === 0) {
+      setSaveError(false);
+      return;
+    }
     setSaving(true);
     const queue = [...pendingSaveQueue.current];
     pendingSaveQueue.current = [];
@@ -229,6 +238,7 @@ export const ExamScreen: React.FC<ExamScreenProps> = ({
         pendingSaveQueue.current.push(item);
       }
     }
+    setSaveError(pendingSaveQueue.current.length > 0);
     setSaving(false);
   };
 
