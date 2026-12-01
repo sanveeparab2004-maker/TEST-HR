@@ -344,6 +344,7 @@ def get_candidate_details(
         "started_at": attempt.started_at,
         "submitted_at": attempt.submitted_at,
         "questions_review": review_list,
+        "questions": review_list,
         "violations": viol_list,
         "ai_summary": cached_ai,
         "candidate_profile": {

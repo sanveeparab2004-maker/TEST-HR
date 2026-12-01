@@ -138,7 +138,8 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
         setCandidateDetails(data);
         const m: Record<number, string> = {};
         const c: Record<number, string> = {};
-        for (const q of data.questions || []) {
+        const qList = data.questions_review || data.questions || [];
+        for (const q of qList) {
           if (q.is_descriptive) {
             m[q.question_id] = q.awarded_marks !== null && q.awarded_marks !== undefined ? String(q.awarded_marks) : "";
             c[q.question_id] = q.evaluator_comment || "";
@@ -157,7 +158,8 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
     setSavingEval(true);
     setEvalMessage(null);
     try {
-      const evaluations = (candidateDetails.questions || [])
+      const qList = candidateDetails.questions_review || candidateDetails.questions || [];
+      const evaluations = qList
         .filter((q: any) => q.is_descriptive)
         .map((q: any) => ({
           question_id: q.question_id,
@@ -917,12 +919,14 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
               )}
 
               {/* Full Paper & Attempted Answers with Corrections */}
-              {Array.isArray(candidateDetails.questions) && candidateDetails.questions.length > 0 && (
+              {(() => {
+                const paperQuestions = candidateDetails.questions_review || candidateDetails.questions || [];
+                return paperQuestions.length > 0 && (
                 <div className="space-y-4 pt-2 border-t border-slate-200">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h4 className="text-sm font-bold text-slate-900">
-                        Full Question Paper & Attempted Answers ({candidateDetails.questions.length} Questions)
+                        Full Question Paper & Attempted Answers ({paperQuestions.length} Questions)
                       </h4>
                       <p className="text-xs text-slate-500">
                         MCQs show candidate selection vs. official answer key. Descriptive questions can be graded below.
@@ -954,7 +958,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
                   )}
 
                   <div className="space-y-3">
-                    {candidateDetails.questions
+                    {paperQuestions
                       .filter((q: any) => {
                         if (paperFilter === "MCQ") return !q.is_descriptive;
                         if (paperFilter === "WRONG") return !q.is_descriptive && !q.is_correct;
@@ -1052,7 +1056,7 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
                       ))}
                   </div>
 
-                  {candidateDetails.questions.some((q: any) => q.is_descriptive) && (
+                  {paperQuestions.some((q: any) => q.is_descriptive) && (
                     <div className="sticky bottom-0 bg-white/95 backdrop-blur-xs py-3 border-t border-slate-200 flex justify-end">
                       <button
                         onClick={handleSaveEvaluation}
@@ -1064,7 +1068,8 @@ export const AdminConsole: React.FC<AdminConsoleProps> = ({ user, onLogout }) =>
                     </div>
                   )}
                 </div>
-              )}
+                );
+              })()}
             </div>
           </div>
         </div>
