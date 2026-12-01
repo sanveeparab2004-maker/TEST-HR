@@ -30,11 +30,22 @@ async def lifespan(app: FastAPI):
                 seed_ashtapradhan_into_db(ash_qs)
         except Exception as e:
             print("[Lifespan] Ashtapradhan questions notice:", e)
+        # Clear any pre-seeded Not Started candidate roster entries so only open-enrollment test takers appear
         try:
-            from scripts.seed_ashtapradhan_roster import seed_ashtapradhan_roster
-            seed_ashtapradhan_roster()
+            from backend.app.core.database import SessionLocal
+            from backend.app.models.models import Roster, Attempt
+            _db = SessionLocal()
+            try:
+                attempted_codes = {r[0] for r in _db.query(Attempt.employee_code).all()}
+                q = _db.query(Roster).filter(Roster.role == "CANDIDATE")
+                if attempted_codes:
+                    q = q.filter(~Roster.employee_code.in_(attempted_codes))
+                q.delete(synchronize_session=False)
+                _db.commit()
+            finally:
+                _db.close()
         except Exception as e:
-            print("[Lifespan] Ashtapradhan roster notice:", e)
+            print("[Lifespan] Roster cleanup notice:", e)
         # Ensure HR Competency assessment (50 MCQs + 14 Descriptive) is seeded safely
         try:
             from scripts.import_hr_competency_70 import import_hr_competency_assessment
