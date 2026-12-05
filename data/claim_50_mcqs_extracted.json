@@ -1,1152 +1,502 @@
 [
   {
     "num": 1,
-    "section": "A. Discharge documentation and case closure",
-    "stem": "A claim file has a signed discharge summary with the admission diagnosis, but the final diagnosis is absent. The pathology report indicates a different condition. What should the claims executive do?",
-    "options": [
-      [
-        "A",
-        "Obtain the treating team's authenticated final diagnosis and supporting records before submitting the claim."
-      ],
-      [
-        "B",
-        "Use the admission diagnosis because it was recorded first."
-      ],
-      [
-        "C",
-        "Enter the pathology finding as the final diagnosis without clinician confirmation."
-      ],
-      [
-        "D",
-        "Submit the signed summary and address the discrepancy only if queried."
-      ]
-    ]
+    "stem": "A patient is leaving at 4 PM; the case sheet scan is complete but the required discharge photograph and medicine issue record are missing. What is the best action?",
+    "options": {
+      "A": "Submit the claim immediately with the case sheet only",
+      "B": "Wait until the claim-submission window to collect all evidence",
+      "C": "Coordinate the discharge evidence and same-day update before departure, documenting any genuine exception",
+      "D": "Mark the photograph as available because the scan is complete"
+    }
   },
   {
     "num": 2,
-    "section": "A. Discharge documentation and case closure",
-    "stem": "The discharge summary states discharge at 10:00 on 12 July, while TMS shows 14 July. The system calculates two additional payable days. Which action is appropriate?",
-    "options": [
-      [
-        "A",
-        "Keep both dates and claim the higher amount until adjudication."
-      ],
-      [
-        "B",
-        "Use the date of the final billing entry as discharge date."
-      ],
-      [
-        "C",
-        "Retain the TMS date because the system calculates LOS automatically."
-      ],
-      [
-        "D",
-        "Reconcile the actual discharge date and time with authenticated records and correct the claim data."
-      ]
-    ]
+    "stem": "The consultant expects discharge tomorrow, but the claim team plans to ask for the discharge time after the patient leaves. Which change aligns with the published workflow?",
+    "options": {
+      "A": "Obtain the anticipated date and time from the treating doctor at least one day beforehand",
+      "B": "Use the planned admission duration as the confirmed discharge time",
+      "C": "Ask the accounts department for the date after payment",
+      "D": "Wait for the claim status to change before contacting the doctor"
+    }
   },
   {
     "num": 3,
-    "section": "A. Discharge documentation and case closure",
-    "stem": "A surgical discharge summary contains the procedure name and final diagnosis, but operative findings are omitted. OT notes are available separately. Which action best reduces documentation risk?",
-    "options": [
-      [
-        "A",
-        "Submit only the OT notes in place of the discharge summary."
-      ],
-      [
-        "B",
-        "Copy the operative findings into the signed summary without clinician review."
-      ],
-      [
-        "C",
-        "Arrange completion of the discharge summary by an authorized clinician, retaining the supporting OT notes."
-      ],
-      [
-        "D",
-        "Treat the separate OT notes as proof that no operative findings are needed in the summary."
-      ]
-    ]
+    "stem": "On discharge day all case documents are ready, but the Trust-defined claim-submission gap has not elapsed. Which pair of actions is correct under the published workflow?",
+    "options": {
+      "A": "Delay discharge update and submit both together after the gap",
+      "B": "Update discharge today; submit when the applicable gap has elapsed",
+      "C": "Submit today and update discharge after scrutiny",
+      "D": "Wait until claim payment to update discharge"
+    }
   },
   {
     "num": 4,
-    "section": "A. Discharge documentation and case closure",
-    "stem": "A patient's discharge summary is signed by the treating consultant and PMAM but not by the patient or attendant. Which statement reflects the prescribed format?",
-    "options": [
-      [
-        "A",
-        "PMAM signature is sufficient evidence of patient acknowledgment."
-      ],
-      [
-        "B",
-        "The consultant's signature replaces both other signature requirements."
-      ],
-      [
-        "C",
-        "The patient signature is required only in surgical cases."
-      ],
-      [
-        "D",
-        "The patient or attendant signature/thumb impression is also a specified field and should be obtained or addressed appropriately."
-      ]
-    ]
+    "stem": "A surgery case has a discharge summary and a postoperative photograph, but no operative notes. The photograph appears genuine. What is the strongest response?",
+    "options": {
+      "A": "Use a standard operation description from the package master",
+      "B": "Substitute the patient's discharge prescription for the operative record",
+      "C": "Treat the photograph as sufficient proof of the operative details",
+      "D": "Obtain the actual operative record and other applicable procedure evidence from the clinical team"
+    }
   },
   {
     "num": 5,
-    "section": "A. Discharge documentation and case closure",
-    "stem": "Daily clinical notes for a six-day medical admission consist solely of 'CST' after day one. The discharge summary is detailed. What is the strongest documentation concern?",
-    "options": [
-      [
-        "A",
-        "The discharge summary must be rejected solely because the term CST appears once."
-      ],
-      [
-        "B",
-        "The issue is only that the abbreviation was not expanded."
-      ],
-      [
-        "C",
-        "The detailed discharge summary automatically establishes the necessity of every inpatient day."
-      ],
-      [
-        "D",
-        "The daily records do not establish vitals, clinical progress and treatment for each day."
-      ]
-    ]
+    "stem": "Two daily clinical entries conflict with the scanned original case sheet. Which source should the staff reconcile against?",
+    "options": {
+      "A": "The longer of the two entries in the portal",
+      "B": "The entry that supports a higher claim",
+      "C": "The package description, regardless of actual treatment",
+      "D": "The original clinical record with an authorized clarification where necessary"
+    }
   },
   {
     "num": 6,
-    "section": "A. Discharge documentation and case closure",
-    "stem": "A surgical case contains OT notes on plain paper, with surgeon signature but no start/end times or anesthesia details. Which correction is most appropriate?",
-    "options": [
-      [
-        "A",
-        "Obtain authentic OT notes on hospital stationery with timing, anesthesia details and the other required particulars."
-      ],
-      [
-        "B",
-        "Add estimated operating times based on usual procedure duration."
-      ],
-      [
-        "C",
-        "Obtain the anesthetist's name only; the surgeon signature makes other omissions immaterial."
-      ],
-      [
-        "D",
-        "Attach the signed discharge summary to make the OT notes complete."
-      ]
-    ]
+    "stem": "A surgery photo was taken without following OT sterility precautions. What should govern the team's handling of any further evidence?",
+    "options": {
+      "A": "Request the patient to recreate the surgery scene",
+      "B": "Treating doctor guidance, sterility and authorized evidence procedures",
+      "C": "Repeat the photograph immediately regardless of clinical risk",
+      "D": "Use a photo from an equivalent procedure"
+    }
   },
   {
     "num": 7,
-    "section": "A. Discharge documentation and case closure",
-    "stem": "A post-operative clinical photograph shows the surgical site but does not identify the patient. Which evidence best meets the manual's photograph requirement, where applicable and with consent?",
-    "options": [
-      [
-        "A",
-        "An authentic clinical image with the patient's face and surgical site in the same frame."
-      ],
-      [
-        "B",
-        "A close-up of the scar plus an unrelated identity-card photograph."
-      ],
-      [
-        "C",
-        "A generic photograph of an equivalent incision with the case ID written on it."
-      ],
-      [
-        "D",
-        "A photograph of the patient at the hospital entrance without the surgical site."
-      ]
-    ]
+    "stem": "A claim file contains a biopsy report relevant to the diagnosis, but a required scar photograph is absent. Which review is appropriate?",
+    "options": {
+      "A": "Check the case-specific evidence list and obtain the missing authentic photograph or document the exception",
+      "B": "Assume that a diagnosis report proves every treatment step",
+      "C": "Use the biopsy report to satisfy all photo requirements",
+      "D": "Upload the same biopsy report into the photo field"
+    }
   },
   {
     "num": 8,
-    "section": "A. Discharge documentation and case closure",
-    "stem": "A discharge summary records no complications, but signed progress notes document a post-operative complication. What is the most defensible action before submission?",
-    "options": [
-      [
-        "A",
-        "Classify the complication as irrelevant because the surgery is completed."
-      ],
-      [
-        "B",
-        "Omit the progress notes to maintain consistency with the summary."
-      ],
-      [
-        "C",
-        "Seek clinical reconciliation and an authenticated summary reflecting the actual course."
-      ],
-      [
-        "D",
-        "Change the complication entry in the progress notes to match the summary."
-      ]
-    ]
+    "stem": "A day after discharge, a clerk discovers that a discharge entry was left pending. What response best follows the same-day update expectation?",
+    "options": {
+      "A": "Create a new hospitalization record",
+      "B": "Enter today's date as the discharge date to appear compliant",
+      "C": "Leave the case pending until the next monthly report",
+      "D": "Record the actual discharge, escalate the delay and complete the authorized correction without backdating"
+    }
   },
   {
     "num": 9,
-    "section": "A. Discharge documentation and case closure",
-    "stem": "The discharge summary has the right patient name but a different PM-JAY case ID from the claim. The IPD number matches. What should be done?",
-    "options": [
-      [
-        "A",
-        "Change the case ID in the scanned summary using an image editor."
-      ],
-      [
-        "B",
-        "Treat the IPD match as sufficient and ignore the PM-JAY case ID."
-      ],
-      [
-        "C",
-        "Upload the summary under both case IDs to ensure payment."
-      ],
-      [
-        "D",
-        "Verify all identifiers and obtain an authenticated correction of the mismatch."
-      ]
-    ]
+    "stem": "The patient's discharge summary identifies a right-sided procedure while the operative record identifies the left side. Both are signed. What should happen before claim submission?",
+    "options": {
+      "A": "Seek clinician-led reconciliation and a traceable correction to the inconsistent record",
+      "B": "Prefer the discharge summary because it was signed later",
+      "C": "Submit both and classify the discrepancy as immaterial",
+      "D": "Prefer the operative record and silently edit the summary"
+    }
   },
   {
     "num": 10,
-    "section": "A. Discharge documentation and case closure",
-    "stem": "An inpatient was transferred between ICU and general ward. The discharge summary describes the transition, but the TMS claim lists ICU throughout. What is the most appropriate response?",
-    "options": [
-      [
-        "A",
-        "Claim ICU if the consultant has signed the discharge summary."
-      ],
-      [
-        "B",
-        "Retain ICU throughout because the initial admission was in ICU."
-      ],
-      [
-        "C",
-        "Reconcile ward dates against clinical records and claim only the supported bed categories."
-      ],
-      [
-        "D",
-        "Use the last ward category for the entire stay."
-      ]
-    ]
+    "stem": "The discharge summary lists a final diagnosis not supported by the current investigation reports. What is the best claims-team action?",
+    "options": {
+      "A": "Remove the conflicting reports from the claim file",
+      "B": "Replace the final diagnosis with the admission diagnosis without review",
+      "C": "Request the clinician's evidence-based clarification of the final diagnosis and related package",
+      "D": "Choose the diagnosis that supports the higher tariff"
+    }
   },
   {
     "num": 11,
-    "section": "A. Discharge documentation and case closure",
-    "stem": "An employee proposes recording a discharge as normal although the patient left against the treating physician's advice. The family signed the LAMA declaration. What is the correct action?",
-    "options": [
-      [
-        "A",
-        "Record referral because treatment was incomplete."
-      ],
-      [
-        "B",
-        "Record normal discharge because the family signed a document."
-      ],
-      [
-        "C",
-        "Record LAMA/DAMA accurately and retain the declaration and relevant clinical records."
-      ],
-      [
-        "D",
-        "Record normal discharge and mention LAMA only in internal notes."
-      ]
-    ]
+    "stem": "A patient leaves against advice, but the portal draft states routine discharge. Which documentation approach is best?",
+    "options": {
+      "A": "Use a normal discharge summary and mention the event only in MIS",
+      "B": "Retain routine discharge because the package is unchanged",
+      "C": "Record the actual outcome and obtain the relevant clinician-authenticated summary and acknowledgement where available",
+      "D": "Cancel the entire case without checking applicable Trust instructions"
+    }
   },
   {
     "num": 12,
-    "section": "A. Discharge documentation and case closure",
-    "stem": "A patient dies during hospitalization. The team has a death certificate but no death summary or prognosis notes. What should be obtained for claim scrutiny?",
-    "options": [
-      [
-        "A",
-        "Death certificate alone, because it establishes the outcome."
-      ],
-      [
-        "B",
-        "Only the final bill and a statement of the package amount."
-      ],
-      [
-        "C",
-        "Death summary, prognosis notes and relevant records including consent and information given to relatives, as applicable."
-      ],
-      [
-        "D",
-        "An ordinary discharge summary without information about the death."
-      ]
-    ]
+    "stem": "A death summary and discharge record show different dates of death. A relative has already left. What is the first priority?",
+    "options": {
+      "A": "Ask a colleague to certify whichever date is convenient",
+      "B": "Choose the date appearing in the portal",
+      "C": "Reconcile against certified clinical records through the responsible hospital authority",
+      "D": "Use the later date to preserve all billed days"
+    }
   },
   {
     "num": 13,
-    "section": "A. Discharge documentation and case closure",
-    "stem": "A completed discharge summary includes the treatment given but omits advice at discharge, status at discharge and follow-up date. Which assessment is best?",
-    "options": [
-      [
-        "A",
-        "The discharge status can be inferred by the claims executive from the bill."
-      ],
-      [
-        "B",
-        "The omissions are immaterial once the claim has a diagnosis and package code."
-      ],
-      [
-        "C",
-        "Only the follow-up date is required; advice and status are optional substitutes."
-      ],
-      [
-        "D",
-        "The summary is incomplete against the prescribed format despite the treatment narrative."
-      ]
-    ]
+    "stem": "A referral summary lists transfer to another hospital but the receiving facility has not yet provided records. What can the referring hospital validly attest?",
+    "options": {
+      "A": "Completion of a planned operation that was never performed",
+      "B": "A successful outcome at the receiving facility",
+      "C": "All procedures expected to occur at the receiving hospital",
+      "D": "Its own treatment, actual transfer details and available referral evidence"
+    }
   },
   {
     "num": 14,
-    "section": "A. Discharge documentation and case closure",
-    "stem": "For a completed cemented total hip replacement, which set most closely matches the manual's example of mandatory claim-stage evidence?",
-    "options": [
-      [
-        "A",
-        "Pre-procedure imaging, implant bill and discharge summary only."
-      ],
-      [
-        "B",
-        "Pre/post procedure imaging, pre/post clinical photographs and detailed operative notes."
-      ],
-      [
-        "C",
-        "Post-procedure imaging, admission photograph and final bill only."
-      ],
-      [
-        "D",
-        "Consent form, procedure invoice and one post-operative photograph only."
-      ]
-    ]
+    "stem": "A patient's discharge is medically authorized, but a photo upload fails due to a network issue. What is the best action?",
+    "options": {
+      "A": "Mark the photo uploaded without confirmation",
+      "B": "Use an unrelated photo temporarily",
+      "C": "Do not delay medically appropriate discharge solely for clerical upload; preserve evidence securely and log/escalate the failure",
+      "D": "Keep the patient admitted until the upload succeeds"
+    }
   },
   {
     "num": 15,
-    "section": "A. Discharge documentation and case closure",
-    "stem": "A report bears a patient's correct name and test result but lacks the date, while the clinical records suggest that testing may belong to a different admission. What is the best first action?",
-    "options": [
-      [
-        "A",
-        "Accept the report because the patient name matches."
-      ],
-      [
-        "B",
-        "Verify the original dated investigation report and link it to the relevant admission."
-      ],
-      [
-        "C",
-        "Assign the admission date to the report manually."
-      ],
-      [
-        "D",
-        "Exclude the report and submit without checking whether it is required."
-      ]
-    ]
+    "stem": "The file contains a signed discharge summary, but the medicine issue sheet lists another patient with the same name. What check is most reliable?",
+    "options": {
+      "A": "Match unique patient and encounter identifiers and obtain the correct issue record",
+      "B": "Match name alone because both summaries are signed",
+      "C": "Delete the issue record and mark medicines supplied",
+      "D": "Use the issue sheet if the prescribed medicine is identical"
+    }
   },
   {
     "num": 16,
-    "section": "B. Claim submission and revised TAT",
-    "stem": "For a Maharashtra public hospital, a case is ready on day 14 after discharge. The team intends to submit all cases in a monthly batch on day 25. Which instruction is most consistent with the June 2026 OM?",
-    "options": [
-      [
-        "A",
-        "Submit the ready case now; submission should be as early as possible and no later than day 15 under the normal window."
-      ],
-      [
-        "B",
-        "Wait until day 25 because public hospitals have a routine 30-day submission window."
-      ],
-      [
-        "C",
-        "Submit only after day 15 so that the justification can be recorded."
-      ],
-      [
-        "D",
-        "Wait until day 44 because the final reminder determines normal TAT."
-      ]
-    ]
+    "stem": "Under the published workflow, the Trust applicable gap for a case is 21 days, while another case has an 11-day gap. Both discharge updates are complete. How should the queue be organized?",
+    "options": {
+      "A": "Use the date of the monthly paid-claim report for both.",
+      "B": "Apply 21 days to both to avoid early submissions.",
+      "C": "Apply 11 days to both because documents are ready",
+      "D": "Calculate separate eligibility milestones and submit each on its applicable due day"
+    }
   },
   {
     "num": 17,
-    "section": "B. Claim submission and revised TAT",
-    "stem": "Two otherwise complete claims are 19 and 34 days after discharge. Which handling is correct under the revised OM?",
-    "options": [
-      [
-        "A",
-        "Both need strong late-submission justification; the 34-day case is also treated at par with suspicious claims."
-      ],
-      [
-        "B",
-        "The 19-day case needs justification; the 34-day case is routine if documents are complete."
-      ],
-      [
-        "C",
-        "Both are treated at par with suspicious claims merely because they exceed 15 days."
-      ],
-      [
-        "D",
-        "The 19-day case is routine and the 34-day case cannot be submitted."
-      ]
-    ]
+    "stem": "The team has a 2025 hospital workflow printout, but a new authorized Trust instruction changes claim submission timing. Which rule governs?",
+    "options": {
+      "A": "A national PM-JAY timeline regardless of state scheme",
+      "B": "The older printout until the tender expires",
+      "C": "The rule that results in the quickest claim submission",
+      "D": "The currently applicable Trust workflow, with the change recorded in the internal SOP"
+    }
   },
   {
     "num": 18,
-    "section": "B. Claim submission and revised TAT",
-    "stem": "A public hospital discovers an unsubmitted, genuine case on day 46 after discharge. The team cites the older 60-day public-hospital rule. What does the revised OM prescribe?",
-    "options": [
-      [
-        "A",
-        "The EHCP cannot submit beyond 45 days under the revised timeline."
-      ],
-      [
-        "B",
-        "Submit as a suspicious claim until day 60."
-      ],
-      [
-        "C",
-        "Submit with ordinary late justification because the patient is genuine."
-      ],
-      [
-        "D",
-        "Submit with CEO SHA approval because the old public-hospital limit still applies automatically."
-      ]
-    ]
+    "stem": "The case is in claim-in-process status. A new pending-document status appears at 11 AM. According to the workflow, when should the treating doctor be informed?",
+    "options": {
+      "A": "After the next claim-submission gap",
+      "B": "On the first or second day of the next month",
+      "C": "On the same day of the status change",
+      "D": "Only when the case is rejected"
+    }
   },
   {
     "num": 19,
-    "section": "B. Claim submission and revised TAT",
-    "stem": "Three unsubmitted cases are 12, 27 and 44 days old. Assuming records can be finalized immediately, which case has the least remaining opportunity before the hard submission cutoff?",
-    "options": [
-      [
-        "A",
-        "The 12-day case, because submission is prohibited after day 15."
-      ],
-      [
-        "B",
-        "The 27-day case, because submission is prohibited after day 30."
-      ],
-      [
-        "C",
-        "The 44-day case, which also requires strong justification and suspicious-claim treatment."
-      ],
-      [
-        "D",
-        "All have the same remaining opportunity because a query resets the discharge date."
-      ]
-    ]
+    "stem": "A supervisor reports 40 claims as paid simply because all have reached claim-submitted status. Which correction fits the workflow?",
+    "options": {
+      "A": "Count only cases with no documents pending as automatically paid",
+      "B": "Keep submitted and paid statuses separate and report paid cases only after reaching paid status",
+      "C": "Count the cases as paid once the doctor acknowledges them",
+      "D": "Treat every submitted case as paid for monthly reporting"
+    }
   },
   {
     "num": 20,
-    "section": "B. Claim submission and revised TAT",
-    "stem": "An employee reports that a claim on day 16 is already outside the scheme's absolute submission limit. Which correction is accurate?",
-    "options": [
-      [
-        "A",
-        "It is late under the normal window but may be submitted with strong justification through day 30."
-      ],
-      [
-        "B",
-        "It is automatically treated at par with suspicious claims starting day 16."
-      ],
-      [
-        "C",
-        "It is absolutely barred unless converted to a fresh admission."
-      ],
-      [
-        "D",
-        "It can be routinely submitted with no justification until day 30."
-      ]
-    ]
+    "stem": "A paid-claims report for November is prepared with case IDs but no treating-doctor breakdown. Under the workflow what is missing?",
+    "options": {
+      "A": "A new claim for each treating doctor",
+      "B": "Doctor-wise breakup, corresponding patient-search fields and prescribed soft/hard copy reporting",
+      "C": "Only preauthorization approval timestamps",
+      "D": "A combined summary of all scheme admissions without paid status"
+    }
   },
   {
     "num": 21,
-    "section": "B. Claim submission and revised TAT",
-    "stem": "A claim on day 31 is fully documented and has a valid explanation for delay. Which conclusion follows from the revised OM?",
-    "options": [
-      [
-        "A",
-        "It cannot be submitted because day 30 is the absolute cutoff."
-      ],
-      [
-        "B",
-        "It is automatically fraudulent because it crossed day 30."
-      ],
-      [
-        "C",
-        "It can be submitted with strong justification and will be treated at par with suspicious claims."
-      ],
-      [
-        "D",
-        "It can be submitted as an ordinary timely claim because documentation is complete."
-      ]
-    ]
+    "stem": "Under the reporting requirement, the November paid-case list is ready on December 1. Which schedule is consistent?",
+    "options": {
+      "A": "Submit only when all November discharges are paid",
+      "B": "Submit on December 1 or 2 using the prescribed reporting format",
+      "C": "Submit 21 days after the latest discharge",
+      "D": "Submit by December 15 because EHS accounts are reconciled then"
+    }
   },
   {
     "num": 22,
-    "section": "B. Claim submission and revised TAT",
-    "stem": "The claim dashboard shows automatic submission reminders on day 10 and day 25 after discharge. What is the prescribed final reminder?",
-    "options": [
-      [
-        "A",
-        "Day 15 after discharge."
-      ],
-      [
-        "B",
-        "Day 44 after discharge."
-      ],
-      [
-        "C",
-        "Day 30 after discharge."
-      ],
-      [
-        "D",
-        "Day 45 after discharge."
-      ]
-    ]
+    "stem": "An eligible listed-therapy NTR patient is asked to pay for routine inpatient food that is included under the scheme description. Which action is best?",
+    "options": {
+      "A": "Collect the fee and add it to the Trust claim",
+      "B": "Flag the charge and arrange review/refund through the hospital's authorized cashless process",
+      "C": "Ask the patient to seek reimbursement without reviewing cashless entitlement",
+      "D": "Treat food as automatically excluded from every listed therapy"
+    }
   },
   {
     "num": 23,
-    "section": "B. Claim submission and revised TAT",
-    "stem": "A private hospital staff member follows the 2020 manual and marks an otherwise complete day-9 claim as requiring late approval. Under the revised OM, how should it be classified?",
-    "options": [
-      [
-        "A",
-        "Suspicious because the first seven days have elapsed."
-      ],
-      [
-        "B",
-        "Within the normal 15-day submission window."
-      ],
-      [
-        "C",
-        "Late but eligible only for CEO SHA approval."
-      ],
-      [
-        "D",
-        "Late because the normal private-hospital window is still seven days."
-      ]
-    ]
+    "stem": "A covered NTR patient is discharged with a seven-day medication supply. Under the AP HMFW published benefit description, what should the claims staff verify?",
+    "options": {
+      "A": "Whether the applicable entitlement for ten days of post-discharge medication has been met",
+      "B": "Whether the patient can instead be billed for all medicines after day five",
+      "C": "Whether a 30-day medication supply is always mandatory",
+      "D": "Whether the EHS financial settlement period can replace the medication period"
+    }
   },
   {
     "num": 24,
-    "section": "B. Claim submission and revised TAT",
-    "stem": "A patient was discharged 38 days ago, the file was received by the central claims team yesterday, and the team completed scanning today. Which date controls the submission-age band?",
-    "options": [
-      [
-        "A",
-        "The patient's discharge date, so the 38-day band applies."
-      ],
-      [
-        "B",
-        "The date the central team received the file, so it is a one-day-old claim."
-      ],
-      [
-        "C",
-        "The date of the hospital's internal authorization of the bill."
-      ],
-      [
-        "D",
-        "The scanning completion date, so it is a newly created claim."
-      ]
-    ]
+    "stem": "A listed-therapy patient returns on day 23 with a suspected treatment-related complication. What should the team check under the published NTR benefit description?",
+    "options": {
+      "A": "Treat every return within one year as an independently payable claim",
+      "B": "Automatically open a fresh bill solely because ten days elapsed",
+      "C": "The clinical relationship and applicable complication coverage within 30 days of discharge",
+      "D": "Reject the return because the original claim is already submitted"
+    }
   },
   {
     "num": 25,
-    "section": "B. Claim submission and revised TAT",
-    "stem": "A claim is ready on day 45 after discharge, with strong justification and all documents. Which statement is correct?",
-    "options": [
-      [
-        "A",
-        "The final reminder on day 44 extends the cutoff to day 60."
-      ],
-      [
-        "B",
-        "Day 45 is already beyond the 45-day cutoff."
-      ],
-      [
-        "C",
-        "Day 45 is within the last permissible late band, subject to suspicious-claim treatment."
-      ],
-      [
-        "D",
-        "Day 45 falls in the normal submission band if justification exists."
-      ]
-    ]
+    "stem": "A patient requiring long-term follow-up has a listed therapy with a fixed follow-up package. Which action fits the published NTR scheme description?",
+    "options": {
+      "A": "Use the initial hospitalization claim repeatedly for each visit",
+      "B": "Assume every follow-up visit is billed as a new inpatient episode",
+      "C": "Apply the follow-up benefit indiscriminately to unrelated diagnoses",
+      "D": "Check the applicable follow-up package and document its prescribed services"
+    }
   },
   {
     "num": 26,
-    "section": "B. Claim submission and revised TAT",
-    "stem": "A discharged case is submitted successfully in TMS but the team has not updated the hospitalization records and discharge details accurately. Which statement best describes the process failure?",
-    "options": [
-      [
-        "A",
-        "Claim initiation should follow completion of the relevant discharge and hospitalization details."
-      ],
-      [
-        "B",
-        "Successful submission proves all underlying information is accurate."
-      ],
-      [
-        "C",
-        "The records are required only at the payment stage."
-      ],
-      [
-        "D",
-        "The CEX is responsible for creating the hospital's discharge records after submission."
-      ]
-    ]
+    "stem": "An NTR patient has been discharged and the hospital calls for feedback. Which action reflects the ANM discharge-feedback process described in the AP NHM RFP?",
+    "options": {
+      "A": "Ask the billing clerk to complete the ANM's questionnaire under the ANM login",
+      "B": "Upload an old patient photograph as proof of a new visit",
+      "C": "Coordinate the authorized ANM home-visit feedback and support verified contact details",
+      "D": "Record the hospital's own phone call as a completed ANM visit"
+    }
   },
   {
     "num": 27,
-    "section": "B. Claim submission and revised TAT",
-    "stem": "A staff member submits a case with a discharge summary but no package-specific mandatory records, expecting all supporting documents to be requested later. Which is the best assessment?",
-    "options": [
-      [
-        "A",
-        "Only the discharge summary is required at initial submission."
-      ],
-      [
-        "B",
-        "The hospital should submit the prescribed summary and package-specific mandatory documents and preserve other records for audit."
-      ],
-      [
-        "C",
-        "Package-specific documents are required only if a claim is rejected."
-      ],
-      [
-        "D",
-        "All medical records can be withheld until the audit begins."
-      ]
-    ]
+    "stem": "An ANM records that a patient paid for an item claimed as cashless. What response is consistent with the feedback mechanism described in the RFP?",
+    "options": {
+      "A": "Refer the concern through the grievance process and investigate with supporting records",
+      "B": "Treat the feedback as irrelevant because discharge is complete",
+      "C": "Suppress the negative response until payment is received",
+      "D": "Ask the ANM to change the answer based on the hospital bill"
+    }
   },
   {
     "num": 28,
-    "section": "B. Claim submission and revised TAT",
-    "stem": "A team receives a warning on day 25 for an unsubmitted claim. A colleague argues the reminder creates a fresh 15-day normal submission period. What is correct?",
-    "options": [
-      [
-        "A",
-        "The reminder allows submission for 45 additional days."
-      ],
-      [
-        "B",
-        "The reminder does not restart TAT; the claim remains in the 16\u201330 day late band."
-      ],
-      [
-        "C",
-        "The reminder places the claim immediately into the 31\u201345 day band."
-      ],
-      [
-        "D",
-        "The reminder resets submission age to zero."
-      ]
-    ]
+    "stem": "A case is pending external feedback. The hospital's documentation is otherwise complete. What should the MIS distinguish?",
+    "options": {
+      "A": "All such cases as missing clinical documents",
+      "B": "All such cases as fully settled",
+      "C": "All such cases as rejected claims",
+      "D": "Hospital-side document completion from external feedback dependency and actual submission/payment status"
+    }
   },
   {
     "num": 29,
-    "section": "B. Claim submission and revised TAT",
-    "stem": "A hospital has an older contract with a different TAT, but its team has no written decision from SHA on applying that contract. What is the safest basis for this assessment?",
-    "options": [
-      [
-        "A",
-        "Automatically apply the longer of the old and new timelines."
-      ],
-      [
-        "B",
-        "Ignore the revised OM for every existing hospital contract."
-      ],
-      [
-        "C",
-        "Apply the supplied revised OM and flag any documented contractual exception for SHA confirmation."
-      ],
-      [
-        "D",
-        "Treat local verbal practice as sufficient to override the revised OM."
-      ]
-    ]
+    "stem": "The patient is temporarily unreachable for follow-up verification. Which action preserves both integrity and progress?",
+    "options": {
+      "A": "Mark feedback positive to avoid an ageing claim",
+      "B": "Log genuine contact attempts, verify authorized contact details and escalate through the designated channel",
+      "C": "Open a duplicate claim to bypass the dependency",
+      "D": "Use a relative's response as the patient's without identifying the respondent"
+    }
   },
   {
     "num": 30,
-    "section": "B. Claim submission and revised TAT",
-    "stem": "A day-33 claim with adequate late justification is classified for suspicious-claim handling. What does that classification establish by itself?",
-    "options": [
-      [
-        "A",
-        "Payment is guaranteed once the explanation for delay is accepted."
-      ],
-      [
-        "B",
-        "The claim is barred from submission regardless of documentation."
-      ],
-      [
-        "C",
-        "The hospital has committed fraud and must repay the full package amount immediately."
-      ],
-      [
-        "D",
-        "It requires the prescribed heightened treatment; it does not establish confirmed fraud."
-      ]
-    ]
+    "stem": "The online file is complete locally but an upload timeout prevents confirmation. What evidence establishes successful submission?",
+    "options": {
+      "A": "The number of documents selected for upload",
+      "B": "A confirmed portal transaction/status or official acknowledgement matching the case",
+      "C": "The clerk's verbal assurance that Submit was clicked",
+      "D": "The presence of documents in the local shared folder"
+    }
   },
   {
     "num": 31,
-    "section": "C. Claim scrutiny, queries and adjudication",
-    "stem": "A submitted claim contains matching identity and dates, but the clinical notes appear inconsistent with the billed procedure. Which role is responsible for the substantive clinical decision after non-technical verification?",
-    "options": [
-      [
-        "A",
-        "CEX, because the identity checks have been completed."
-      ],
-      [
-        "B",
-        "CPD, after the CEX performs non-technical checks and forwards the case."
-      ],
-      [
-        "C",
-        "ACO, because the procedure determines payment."
-      ],
-      [
-        "D",
-        "Bank, because the claim involves reimbursement."
-      ]
-    ]
+    "stem": "An EHS hospital claim has been preferred, but no credit is received. Under AP Finance GO 64 of 18 April 2016, what is the stated hospital-claim settlement target?",
+    "options": {
+      "A": "Within 15 days of the hospital preferring the claim",
+      "B": "Within 30 days of patient registration",
+      "C": "Within 15 days of discharge regardless of submission",
+      "D": "Within 45 days of monthly account closing"
+    }
   },
   {
     "num": 32,
-    "section": "C. Claim scrutiny, queries and adjudication",
-    "stem": "Which sequence represents the ordinary trust-model workflow for an admissible claim after hospital submission?",
-    "options": [
-      [
-        "A",
-        "ACO review \u2192 CEX verification \u2192 SHA approval \u2192 CPD scrutiny \u2192 bank payment."
-      ],
-      [
-        "B",
-        "CEX verification \u2192 CPD scrutiny \u2192 ACO review \u2192 SHA approval \u2192 bank payment."
-      ],
-      [
-        "C",
-        "CPD scrutiny \u2192 SHA approval \u2192 CEX verification \u2192 ACO review \u2192 bank payment."
-      ],
-      [
-        "D",
-        "CEX verification \u2192 ACO review \u2192 CPD scrutiny \u2192 bank payment \u2192 SHA approval."
-      ]
-    ]
+    "stem": "An EHS claim is discharged on 1 November and preferred on 12 November. On which event does the 2016 GO base its settlement target?",
+    "options": {
+      "A": "The patient leaving on 1 November",
+      "B": "The claim being preferred on 12 November",
+      "C": "The date the hospital issued the discharge prescription",
+      "D": "The subsequent monthly reconciliation meeting"
+    }
   },
   {
     "num": 33,
-    "section": "C. Claim scrutiny, queries and adjudication",
-    "stem": "The CPD has identified three missing items that are all necessary to decide the claim. How should these be communicated?",
-    "options": [
-      [
-        "A",
-        "Consolidate the deficiencies into one query using the relevant reasons and remarks."
-      ],
-      [
-        "B",
-        "Reject immediately because there are multiple deficiencies."
-      ],
-      [
-        "C",
-        "Raise one query for each document on three separate occasions."
-      ],
-      [
-        "D",
-        "Raise one query and reserve the other two items for review after payment."
-      ]
-    ]
+    "stem": "Finance proposes to combine NTR and EHS collections in one unsegregated ledger because both schemes are administered by the Trust. What does the 2016 GO support?",
+    "options": {
+      "A": "Use NTR receipts to close EHS cases without identification",
+      "B": "Merge the schemes and split later by hospital name only",
+      "C": "Classify every Trust payment as EHS",
+      "D": "Keep EHS implementation and its financial accounting separate from other Trust programmes"
+    }
   },
   {
     "num": 34,
-    "section": "C. Claim scrutiny, queries and adjudication",
-    "stem": "A claim has already received two queries at the same permissible user level under the June 2026 OM. An adjudicator proposes a third based on the 2020 manual. Which statement is correct?",
-    "options": [
-      [
-        "A",
-        "The revised two-query limit applies at that level; a third is not permitted under the stated rule."
-      ],
-      [
-        "B",
-        "The 2020 three-query limit continues for every claim."
-      ],
-      [
-        "C",
-        "There is no query limit if each query asks for a different item."
-      ],
-      [
-        "D",
-        "Three queries are permitted whenever the documents are clinical."
-      ]
-    ]
+    "stem": "An EHS month-end reconciliation concerns transactions in November. According to the 2016 GO, when should the responsible authorities reconcile the accounts?",
+    "options": {
+      "A": "Within 45 days of each discharge",
+      "B": "Only at the end of the financial year",
+      "C": "On the fifteenth day of November",
+      "D": "Before the fifteenth day of December"
+    }
   },
   {
     "num": 35,
-    "section": "C. Claim scrutiny, queries and adjudication",
-    "stem": "A hospital receives a claim query and has not responded by day 15 from the query date. What does the revised mechanism prescribe?",
-    "options": [
-      [
-        "A",
-        "Automatic payment of the full amount."
-      ],
-      [
-        "B",
-        "Auto-return to the original user for a final decision."
-      ],
-      [
-        "C",
-        "Automatic rejection without any further adjudicator decision."
-      ],
-      [
-        "D",
-        "Automatic extension of the hospital response window to 30 days."
-      ]
-    ]
+    "stem": "An accounts executive says the monthly EHS reconciliation mandated in GO 64 is exclusively the hospital's responsibility. What correction is accurate?",
+    "options": {
+      "A": "The Director of Treasuries and Accounts and Trust CEO have the stated monthly reconciliation responsibility",
+      "B": "The treating consultant alone is responsible",
+      "C": "The ANM certifies all EHS financial reconciliation",
+      "D": "The beneficiary's DDO alone settles all network hospital claims"
+    }
   },
   {
     "num": 36,
-    "section": "C. Claim scrutiny, queries and adjudication",
-    "stem": "A query reply is due soon. The hospital uploads a document that does not address the requested deficiency. Under the manual, what must an adjudicator do if repeating the query is still permitted?",
-    "options": [
-      [
-        "A",
-        "Treat the upload as adequate because a response has been received."
-      ],
-      [
-        "B",
-        "Repeat the same query without explanation to avoid changing the record."
-      ],
-      [
-        "C",
-        "Start a fresh claim to obtain additional query opportunities."
-      ],
-      [
-        "D",
-        "Record why the previous response was inadequate in the free-text remarks."
-      ]
-    ]
+    "stem": "EHS revolving fund balances are being considered for unrelated programme expenditure. What is the position stated in GO 64?",
+    "options": {
+      "A": "The hospital may offset unrelated debts directly",
+      "B": "The fund is earmarked exclusively for EHS",
+      "C": "It is a patient-level wallet usable in other schemes",
+      "D": "The Trust can transfer it freely if both programmes are medical"
+    }
   },
   {
     "num": 37,
-    "section": "C. Claim scrutiny, queries and adjudication",
-    "stem": "The CPD sees that one mandatory item is missing, but other reliable evidence is sufficient to decide the claim. Which statement reflects the manual's nuance?",
-    "options": [
-      [
-        "A",
-        "Every missing mandatory document requires immediate rejection regardless of its relevance."
-      ],
-      [
-        "B",
-        "The CEX may remove the requirement from the package checklist."
-      ],
-      [
-        "C",
-        "Non-submission alone should not be the reason for rejection unless the item is necessary for the decision."
-      ],
-      [
-        "D",
-        "The claim must always be paid at 100% despite missing mandatory records."
-      ]
-    ]
+    "stem": "An employee's dependent has an EHS claim file and another scheme record for the same hospital stay. What is the best pre-submission control?",
+    "options": {
+      "A": "Merge the two case IDs in a single settlement request",
+      "B": "Submit both and cancel one only if both are paid",
+      "C": "Confirm the correct eligible scheme and reconcile duplicate episode identifiers before submission",
+      "D": "Choose whichever package pays more regardless of eligibility"
+    }
   },
   {
     "num": 38,
-    "section": "C. Claim scrutiny, queries and adjudication",
-    "stem": "A claim includes credible evidence of part of the billed treatment but insufficient evidence for the entire claimed amount. What action is expressly available to CPD on the merits of an ordinary claim?",
-    "options": [
-      [
-        "A",
-        "Approve the entire amount and seek recovery later in every case."
-      ],
-      [
-        "B",
-        "Approve the justified portion of the payment."
-      ],
-      [
-        "C",
-        "Reject every claim for which any part is unsupported."
-      ],
-      [
-        "D",
-        "Transfer payment authority directly to the hospital."
-      ]
-    ]
+    "stem": "The patient asks whether an EHS hospital cashless claim and an employee's personal medical reimbursement are identical processes. What should the officer explain?",
+    "options": {
+      "A": "They are distinct routes; verify the applicable process and avoid duplicate recovery for the same expenses",
+      "B": "Both are submitted by the employee through identical hospital workflow",
+      "C": "The same expenditure can be claimed under both routes by default",
+      "D": "A hospital cashless claim is always filed as personal reimbursement"
+    }
   },
   {
     "num": 39,
-    "section": "C. Claim scrutiny, queries and adjudication",
-    "stem": "A claim for an implant procedure lacks the implant sticker requested by CPD. The discharge summary names the implant. Which response best addresses the query?",
-    "options": [
-      [
-        "A",
-        "Supply the authentic implant/stent/prosthesis sticker as applicable, linked to the patient's procedure."
-      ],
-      [
-        "B",
-        "Resubmit the discharge summary without addressing the sticker."
-      ],
-      [
-        "C",
-        "Provide the manufacturer's brochure as a substitute for the actual sticker."
-      ],
-      [
-        "D",
-        "Upload a generic sticker of the same implant type from inventory."
-      ]
-    ]
+    "stem": "An EHS dependent's health card is valid, but the discharge summary carries a different dependent's ID. Which action is best?",
+    "options": {
+      "A": "Reconcile the beneficiary and encounter records before forwarding the claim",
+      "B": "Accept the card because both dependents belong to one family",
+      "C": "Submit under the primary employee's name instead",
+      "D": "Change the discharge summary ID without clinical authorization"
+    }
   },
   {
     "num": 40,
-    "section": "C. Claim scrutiny, queries and adjudication",
-    "stem": "A malignancy-related claim is queried for evidence confirming the diagnosis. Which reply is most directly responsive, when applicable?",
-    "options": [
-      [
-        "A",
-        "The final bill with the word 'malignancy' added to its description."
-      ],
-      [
-        "B",
-        "A chemotherapy appointment slip without diagnostic findings."
-      ],
-      [
-        "C",
-        "A package rate list showing that oncology treatment is covered."
-      ],
-      [
-        "D",
-        "A patient-specific biopsy/HPE/FNAC/PET or other diagnostic report confirming malignancy."
-      ]
-    ]
+    "stem": "Under EHS GO 174 (2013), a hospital calculates its claim by adding routine medicines and diet to an approved all-inclusive package price. What is the correct interpretation of that order?",
+    "options": {
+      "A": "Use NTR rates whenever they exceed the EHS package",
+      "B": "Claim the higher of the package rate and the hospital bill automatically",
+      "C": "Use the approved package price and do not separately add included items",
+      "D": "Add the actual cost of all medicines and diet to every package"
+    }
   },
   {
     "num": 41,
-    "section": "C. Claim scrutiny, queries and adjudication",
-    "stem": "The claim contains a photograph suspected of being downloaded from the internet. What is the appropriate adjudication response?",
-    "options": [
-      [
-        "A",
-        "Accept it if the image shows the correct procedure type."
-      ],
-      [
-        "B",
-        "Treat the suspicion as conclusively proven fraud without verification."
-      ],
-      [
-        "C",
-        "Remove the photograph from the file and approve the claim automatically."
-      ],
-      [
-        "D",
-        "Verify authenticity and consider referral for investigation or audit if suspicion remains."
-      ]
-    ]
+    "stem": "An EHS patient returns on day 8 for care directly arising from the treated ailment. What does the 2013 EHS order specify about the package period?",
+    "options": {
+      "A": "It applies only until the final hospital bill is printed",
+      "B": "It extends from reporting at the hospital through ten days following discharge",
+      "C": "It starts at discharge and continues for 15 days",
+      "D": "It ends immediately at discharge unless a new claim is created"
+    }
   },
   {
     "num": 42,
-    "section": "C. Claim scrutiny, queries and adjudication",
-    "stem": "An adjudicator cannot determine whether the documented procedure matches the package despite reviewing the clinical records. Which mechanism is provided for a second opinion?",
-    "options": [
-      [
-        "A",
-        "Ask the CEX to make the final medical decision."
-      ],
-      [
-        "B",
-        "Assign the claim to another CPD or the Medical Committee for review."
-      ],
-      [
-        "C",
-        "Send it directly to the bank to determine admissibility."
-      ],
-      [
-        "D",
-        "Raise an erroneous-claim recovery before the claim is paid."
-      ]
-    ]
+    "stem": "An EHS case was evaluated for a listed therapy but did not ultimately need inpatient admission. Under GO 26 (2014), how should the hospital treat a separate claim for that pre-evaluation?",
+    "options": {
+      "A": "File a new inpatient record solely to recover evaluation costs",
+      "B": "Claim a fixed percentage of the package regardless of treatment",
+      "C": "Do not raise a separate pre-evaluation claim under that provision",
+      "D": "Claim investigations at the full inpatient package rate"
+    }
   },
   {
     "num": 43,
-    "section": "C. Claim scrutiny, queries and adjudication",
-    "stem": "A case has a clear diagnosis but the records show that the admission was not medically necessary and the treatment could have been delivered as ordinary OPD care. Which rejection reason is most directly relevant?",
-    "options": [
-      [
-        "A",
-        "Excess payment, even though no payment has been made."
-      ],
-      [
-        "B",
-        "OPD converted into IPD without justification for admission."
-      ],
-      [
-        "C",
-        "Delayed query reply, irrespective of when the reply was sent."
-      ],
-      [
-        "D",
-        "Incorrect patient identification, irrespective of identity evidence."
-      ]
-    ]
+    "stem": "In an EHS audit, a hospital asserts that payment prevents recovery if misuse is subsequently established. What does GO 174 (2013) describe?",
+    "options": {
+      "A": "Automatic immunity for claims once paid",
+      "B": "Recovery and other action against empanelled hospitals found to have misused the scheme",
+      "C": "Automatic conversion to personal reimbursement",
+      "D": "Recovery only from the patient and never from the hospital"
+    }
   },
   {
     "num": 44,
-    "section": "C. Claim scrutiny, queries and adjudication",
-    "stem": "A CPD approves a claim. The ACO then identifies a financial discrepancy that needs clarification. Which statement describes the ACO's role?",
-    "options": [
-      [
-        "A",
-        "The ACO can initiate bank payment without the subsequent SHA review in the ordinary trust workflow."
-      ],
-      [
-        "B",
-        "The ACO must independently rewrite the treating doctor's diagnosis."
-      ],
-      [
-        "C",
-        "The ACO may review, raise a query, approve or reject on the merits before forwarding payable claims to SHA."
-      ],
-      [
-        "D",
-        "The ACO must forward all CPD-approved amounts unchanged."
-      ]
-    ]
+    "stem": "Two EHS claims show identical transaction references but different beneficiaries. What is the best financial control?",
+    "options": {
+      "A": "Close both because a transaction reference exists",
+      "B": "Assign the payment to the higher-value claim",
+      "C": "Verify the remittance allocation and actual case-level mapping before closing either claim",
+      "D": "Split the amount equally without evidence"
+    }
   },
   {
     "num": 45,
-    "section": "C. Claim scrutiny, queries and adjudication",
-    "stem": "A claim query is raised on day 0. The hospital sees a reminder on day 10 and proposes a reply on day 16 because no earlier response was submitted. What is the best assessment?",
-    "options": [
-      [
-        "A",
-        "The reply is timely because the claim submission cutoff is 45 days."
-      ],
-      [
-        "B",
-        "The claim will automatically be paid when the reply is uploaded."
-      ],
-      [
-        "C",
-        "The response is outside the prescribed 15-day period; the case is subject to auto-return for a final decision."
-      ],
-      [
-        "D",
-        "The reminder starts another 15-day response period."
-      ]
-    ]
+    "stem": "A manager proposes using Maharashtra's 45-day submission cutoff and two-query rule for EHS. What is the sound response?",
+    "options": {
+      "A": "Apply both because all government health schemes are identical",
+      "B": "Use the NTR published waiting gap as the EHS rejection deadline",
+      "C": "Check the current Andhra Pradesh EHS instructions and do not import another scheme's thresholds",
+      "D": "Apply only the 45-day rule without checking"
+    }
   },
   {
     "num": 46,
-    "section": "D. Deductions, rejected claims and review requests",
-    "stem": "A claim of INR 80,000 is adjudicated at INR 66,000. Which one-time review route is indicated by the June 2026 OM if the hospital contests the deduction?",
-    "options": [
-      [
-        "A",
-        "CRC review, because INR 14,000 exceeds 10% of the paid amount."
-      ],
-      [
-        "B",
-        "CPD review, because the deduction is 17.5%."
-      ],
-      [
-        "C",
-        "CRC review, because any partial payment must go to CRC."
-      ],
-      [
-        "D",
-        "No review is permitted because some payment has been approved."
-      ]
-    ]
+    "stem": "The discharge summary says three chemotherapy cycles were administered; day-care records establish only two. The third was scheduled but cancelled. Which action is best?",
+    "options": {
+      "A": "Claim all three because they were prescribed",
+      "B": "Claim three and offer a deduction if queried",
+      "C": "Delete the cancelled cycle from the source records",
+      "D": "Reconcile the actual cycles with administration records and applicable package terms"
+    }
   },
   {
     "num": 47,
-    "section": "D. Deductions, rejected claims and review requests",
-    "stem": "A claim of INR 1,20,000 is adjudicated at INR 90,000. Which review route applies to a timely contested deduction?",
-    "options": [
-      [
-        "A",
-        "CRC review, because the deduction is 25%."
-      ],
-      [
-        "B",
-        "No review because the claim is partially paid."
-      ],
-      [
-        "C",
-        "CPD review, because 75% of the claim was approved."
-      ],
-      [
-        "D",
-        "CPD review, because the deduction is less than half the claim."
-      ]
-    ]
+    "stem": "A radiotherapy plan prescribes 25 fractions, but the machine log documents 22 completed fractions and three missed sessions. Which evidence resolves the claim basis?",
+    "options": {
+      "A": "The treatment plan alone",
+      "B": "Actual treatment-delivery records reconciled with the package terms and clinician explanation",
+      "C": "The initial estimate and patient's verbal confirmation",
+      "D": "The number of scheduled appointments in the calendar"
+    }
   },
   {
     "num": 48,
-    "section": "D. Deductions, rejected claims and review requests",
-    "stem": "A claim of INR 64,000 is adjudicated at zero and marked rejected. Which one-time review path applies?",
-    "options": [
-      [
-        "A",
-        "A fresh claim submission within 45 days from rejection."
-      ],
-      [
-        "B",
-        "CRC review, within 15 days from adjudication."
-      ],
-      [
-        "C",
-        "ACO recovery, within 15 days from adjudication."
-      ],
-      [
-        "D",
-        "CPD review, within 21 days from adjudication."
-      ]
-    ]
+    "stem": "A dialysis claim includes sessions on four dates; two entries have identical machine log time and serial details. What should be done?",
+    "options": {
+      "A": "Verify source dialysis records for each claimed session and investigate the apparent duplication",
+      "B": "Remove both suspected sessions without checking",
+      "C": "Count all four because the patient attended during that month",
+      "D": "Use the same log for both if the machine was unchanged"
+    }
   },
   {
     "num": 49,
-    "section": "D. Deductions, rejected claims and review requests",
-    "stem": "The hospital receives a deduction of 12% and files its first review request 16 days after adjudication. What does the revised OM prescribe for this review mechanism?",
-    "options": [
-      [
-        "A",
-        "The review request is not allowed after 15 days; adjudication becomes final under that mechanism."
-      ],
-      [
-        "B",
-        "CPD review is allowed until day 21."
-      ],
-      [
-        "C",
-        "The hospital gets 15 additional days from the review reminder."
-      ],
-      [
-        "D",
-        "CRC review may be used to bypass the 15-day CPD limit."
-      ]
-    ]
+    "stem": "The pathology report confirms malignancy, but does not identify which operation was performed. Which document best addresses the missing proof?",
+    "options": {
+      "A": "The patient's health card",
+      "B": "Authenticated operative notes and applicable procedure-specific evidence",
+      "C": "The initial surgical booking screen alone",
+      "D": "A second copy of the pathology report"
+    }
   },
   {
     "num": 50,
-    "section": "D. Deductions, rejected claims and review requests",
-    "stem": "The CRC receives a timely review request. Which combination correctly distinguishes the committee processing deadline from its reminder?",
-    "options": [
-      [
-        "A",
-        "Process within 15 days; reminder on day 10."
-      ],
-      [
-        "B",
-        "Process within 21 days; reminder only on day 21."
-      ],
-      [
-        "C",
-        "Process within 21 days; reminder to CRC members including CEO SHA on day 15."
-      ],
-      [
-        "D",
-        "Process within 30 days; reminder on day 21."
-      ]
-    ]
+    "stem": "An implant invoice shows two devices but the OT record documents one implanted device and one unused item returned. Which reconciliation is strongest?",
+    "options": {
+      "A": "Match the implanted device identifiers, actual usage and package provisions",
+      "B": "Claim both because both appear on the invoice",
+      "C": "Use the higher-priced device regardless of use",
+      "D": "Delete the return record to avoid confusion"
+    }
   }
 ]

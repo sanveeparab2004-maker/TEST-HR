@@ -16,16 +16,16 @@ CLAIM_CANDIDATES = [
 ]
 
 ANSWER_KEYS = {
-    1: 'A', 2: 'D', 3: 'C', 4: 'D', 5: 'D',
-    6: 'A', 7: 'A', 8: 'C', 9: 'D', 10: 'C',
-    11: 'C', 12: 'C', 13: 'D', 14: 'B', 15: 'B',
-    16: 'A', 17: 'A', 18: 'A', 19: 'C', 20: 'A',
-    21: 'C', 22: 'B', 23: 'B', 24: 'A', 25: 'C',
-    26: 'A', 27: 'B', 28: 'B', 29: 'C', 30: 'D',
-    31: 'B', 32: 'B', 33: 'A', 34: 'A', 35: 'B',
-    36: 'D', 37: 'C', 38: 'B', 39: 'A', 40: 'D',
-    41: 'D', 42: 'B', 43: 'B', 44: 'C', 45: 'C',
-    46: 'B', 47: 'A', 48: 'B', 49: 'A', 50: 'C'
+    1: 'C', 2: 'A', 3: 'B', 4: 'D', 5: 'D',
+    6: 'B', 7: 'A', 8: 'D', 9: 'A', 10: 'C',
+    11: 'C', 12: 'C', 13: 'D', 14: 'C', 15: 'A',
+    16: 'D', 17: 'D', 18: 'C', 19: 'B', 20: 'B',
+    21: 'B', 22: 'B', 23: 'A', 24: 'C', 25: 'D',
+    26: 'C', 27: 'A', 28: 'D', 29: 'B', 30: 'B',
+    31: 'A', 32: 'B', 33: 'D', 34: 'D', 35: 'A',
+    36: 'B', 37: 'C', 38: 'A', 39: 'A', 40: 'C',
+    41: 'B', 42: 'C', 43: 'B', 44: 'C', 45: 'C',
+    46: 'D', 47: 'B', 48: 'A', 49: 'B', 50: 'A'
 }
 
 DESCRIPTIVE_SECTIONS = [
@@ -140,23 +140,7 @@ def import_claim_assessment():
     try:
         print("[*] Setting up Claim Assessment (50 MCQs + 14 Descriptive, 90 mins duration)...")
 
-        # 1. Provision Claim candidates in Roster
-        for cand in CLAIM_CANDIDATES:
-            existing = db.query(Roster).filter_by(employee_code=cand["code"]).first()
-            if not existing:
-                db.add(Roster(
-                    employee_code=cand["code"],
-                    full_name=cand["name"],
-                    department="CLAIM",
-                    role="CANDIDATE",
-                    is_active=True
-                ))
-                print(f"  + Added candidate: {cand['name']} ({cand['code']})")
-            else:
-                existing.full_name = cand["name"]
-                existing.department = "CLAIM"
-                existing.is_active = True
-                print(f"  ✓ Updated candidate: {cand['name']} ({cand['code']})")
+        # Open enrollment is enabled; do not pre-seed Not Started Claim candidates into Roster
 
         # 2. Get or create Claim Assessment
         claim_asm = db.query(Assessment).filter(Assessment.title.ilike("%CLAIM%")).first()
@@ -198,9 +182,10 @@ def import_claim_assessment():
             db.commit()
             print(f"  ✓ Updated Assessment ID {claim_asm.id} to 90 mins duration and 70 marks")
 
+        q1 = db.query(Question).filter_by(assessment_id=claim_asm.id, source_number=1).first()
         existing_q_count = db.query(Question).filter_by(assessment_id=claim_asm.id).count()
-        if existing_q_count == 64:
-            print("  ✓ Claim 64 questions already in place.")
+        if existing_q_count == 64 and q1 and "A patient is leaving at 4 PM" in q1.stem:
+            print("  ✓ Claim 64 AP NTR/EHS questions already in place.")
             return
 
         # 3. Clean existing questions for this assessment
@@ -219,10 +204,10 @@ def import_claim_assessment():
 
         # 4. Create MCQ Sections
         mcq_sections_def = [
-            ("Section A", "Discharge documentation and case closure", 1, 15),
-            ("Section B", "Claim submission and revised TAT", 16, 30),
-            ("Section C", "Claim scrutiny, queries and adjudication", 31, 45),
-            ("Section D", "Deductions, rejected claims and review requests", 46, 50),
+            ("Section A", "Dr. NTR Vaidya Seva — discharge readiness and evidence", 1, 15),
+            ("Section B", "Dr. NTR Vaidya Seva — submission, cashless benefits and feedback", 16, 30),
+            ("Section C", "EHS — scheme identification, documentation and finance", 31, 45),
+            ("Section D", "Both schemes — clinical scrutiny and query resolution", 46, 50),
         ]
         section_objs = {}
         for idx, (code, title, start_q, end_q) in enumerate(mcq_sections_def, 1):
@@ -266,7 +251,8 @@ def import_claim_assessment():
             db.commit()
             db.refresh(question)
 
-            for opt_label, opt_text in opts:
+            opt_items = opts.items() if isinstance(opts, dict) else opts
+            for opt_label, opt_text in opt_items:
                 is_corr = (opt_label.strip().upper() == corr_key)
                 option = Option(
                     question_id=question.id,
